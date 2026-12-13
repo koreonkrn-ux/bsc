@@ -6,6 +6,7 @@ on:
       - koreon-dev
     paths:
       - "crypto/bls/blst/pop_prototype_test.go"
+      - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
       - "go.mod"
       - "go.sum"
       - ".github/workflows/bls-pop-prototype.yml"
@@ -34,5 +35,5 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Run isolated BLS PoP prototype tests
-        run: go test ./crypto/bls/blst -run '^TestKoreonPoPPrototype' -count=1
+      - name: Run isolated BLS ownership-proof prototype tests
+        run: go test ./crypto/bls/blst -run '^TestKoreon' -count=1
