@@ -48,3 +48,19 @@ Do not silently select a production ceiling from an arbitrary constant, local no
 This is a design gate only. The aggregate budget is not yet implemented, and the V1 reader is not yet wired into Parlia. The existing 2,000,000 value remains a per-call ceiling only.
 
 No Genesis JSON, chain ID, validator economics, contract deployment, mainnet activation, or funds movement is authorized by this document.
+
+## VM accounting audit (2026-12-13)
+
+The current VM implementation exposes a two-component `vm.GasBudget`:
+- `RegularGas`
+- `StateGas`
+
+Important implementation details verified in `core/vm/gascosts.go`:
+- `NewGasBudget(n)` initializes only `RegularGas=n`; `StateGas` starts at zero.
+- `GasBudget.Used(initial)` reports only regular gas consumed.
+- `GasBudget.Charge(GasCosts)` currently checks and deducts `RegularGas` only.
+- `GasBudget.Exhaust()` clears both components.
+
+Therefore, the registry budget implementation must not assume that subtracting `Used(initial)` accounts for every dimension. Before implementation, trace all active VM paths that charge `StateGas`, the state-gas activation rules for the Koreon profile, and the `StaticCall` return contract. Define explicit behavior for the state component (including a fail-closed rule if state gas is enabled but cannot be bounded by the registry budget). Do not invent a synthetic state-gas price or silently treat a zero state allowance as unlimited.
+
+The per-call executor currently passes `vm.NewGasBudget(2_000_000)` and discards the returned remaining budget. This confirms that aggregate accounting cannot safely be bolted on using `GasBudget.Used` alone. The next code change must introduce an explicit budget object with well-defined component-wise accounting, backed by tests against this exact VM revision.
