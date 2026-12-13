@@ -33,11 +33,19 @@ type fakeKoreonRegistryReader struct {
 	err      error
 	gotHash  common.Hash
 	gotNum   uint64
+	gotRoot  common.Hash
 }
 
-func (r *fakeKoreonRegistryReader) ReadKoreonValidatorRegistrySnapshot(hash common.Hash, number uint64) (KoreonValidatorRegistrySnapshot, error) {
-	r.gotHash, r.gotNum = hash, number
+func (r *fakeKoreonRegistryReader) ReadKoreonValidatorRegistrySnapshot(parent KoreonParentStateView) (KoreonValidatorRegistrySnapshot, error) {
+	r.gotHash, r.gotNum, r.gotRoot = parent.ParentHash(), parent.ParentNumber(), parent.StateRoot()
 	return r.snapshot, r.err
+}
+
+func testKoreonParentView(hash common.Hash, number uint64) KoreonParentStateView {
+	return &koreonParentStateView{
+		parentHash: hash, parentNumber: number, stateRoot: common.HexToHash("0xabc"),
+		state: &fakeKoreonReadOnlyState{slots: map[common.Hash]common.Hash{}},
+	}
 }
 
 func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
@@ -48,7 +56,7 @@ func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
 		Config: electionConfig(1, 0, 1, 1),
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	result, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42, 0)
+	result, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 42), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +86,7 @@ func TestResolveKoreonValidatorSetPreservesPendingExitEpochSemantics(t *testing.
 		}(),
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	result, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77, 11)
+	result, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 77), 11)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +96,7 @@ func TestResolveKoreonValidatorSetPreservesPendingExitEpochSemantics(t *testing.
 
 	reader.snapshot.ParentNumber = 84
 	reader.snapshot.Config.CurrentEpoch = 12
-	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 84, 12); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 84), 12); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
 		t.Fatalf("resolver did not apply effective exit at epoch 12: %v", err)
 	}
 }
@@ -103,7 +111,7 @@ func TestResolveKoreonValidatorSetRejectsPendingExitWithoutEffectiveEpoch(t *tes
 		Config: electionConfig(1, 0, 1, 1),
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77, 0); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 77), 0); !errors.Is(err, errKoreonElectionInvalidCandidate) {
 		t.Fatalf("expected missing effective exit epoch to fail closed, got %v", err)
 	}
 }
@@ -120,7 +128,7 @@ func TestResolveKoreonValidatorSetRejectsReaderSuppliedEpoch(t *testing.T) {
 		}(),
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77, 11); !errors.Is(err, errKoreonRegistryEpochMismatch) {
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 77), 11); !errors.Is(err, errKoreonRegistryEpochMismatch) {
 		t.Fatalf("expected reader-supplied epoch mismatch, got %v", err)
 	}
 	if verifier.calls != 0 {
@@ -133,14 +141,14 @@ func TestResolveKoreonValidatorSetRejectsMismatchedParent(t *testing.T) {
 		ParentHash: common.HexToHash("0x9999"), ParentNumber: 42,
 		Config: electionConfig(1, 0, 1, 1),
 	}}
-	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42, 0)
+	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, testKoreonParentView(common.HexToHash("0x1234"), 42), 0)
 	if !errors.Is(err, errKoreonRegistryParentMismatch) {
 		t.Fatalf("expected parent mismatch, got %v", err)
 	}
 }
 
 func TestResolveKoreonValidatorSetFailsClosedWithoutReader(t *testing.T) {
-	_, err := ResolveKoreonValidatorSet(nil, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42, 0)
+	_, err := ResolveKoreonValidatorSet(nil, &koreonRegistryPOPVerifier{}, testKoreonParentView(common.HexToHash("0x1234"), 42), 0)
 	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
 		t.Fatalf("expected missing reader error, got %v", err)
 	}
@@ -149,7 +157,7 @@ func TestResolveKoreonValidatorSetFailsClosedWithoutReader(t *testing.T) {
 func TestResolveKoreonValidatorSetPropagatesReaderError(t *testing.T) {
 	want := errors.New("parent state unavailable")
 	reader := &fakeKoreonRegistryReader{err: want}
-	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42, 0)
+	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, testKoreonParentView(common.HexToHash("0x1234"), 42), 0)
 	if !errors.Is(err, want) {
 		t.Fatalf("expected reader error, got %v", err)
 	}
@@ -184,7 +192,7 @@ func TestResolveKoreonValidatorSetRejectsForgedAdmissionFlag(t *testing.T) {
 		Config: electionConfig(1, 0, 1, 1),
 	}}
 	verifier := &koreonRegistryPOPVerifier{err: errors.New("invalid proof")}
-	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42, 0); err == nil {
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 42), 0); err == nil {
 		t.Fatal("resolver trusted a forged admission flag")
 	}
 	if verifier.calls != 1 {
@@ -199,7 +207,7 @@ func TestResolveKoreonValidatorSetFailsClosedWithoutPOPVerifier(t *testing.T) {
 		Candidates: []KoreonElectionCandidate{registryCandidate()},
 		Config: electionConfig(1, 0, 1, 1),
 	}}
-	if _, err := ResolveKoreonValidatorSet(reader, nil, parentHash, 42, 0); !errors.Is(err, errKoreonAdmissionVerifierUnavailable) {
+	if _, err := ResolveKoreonValidatorSet(reader, nil, testKoreonParentView(parentHash, 42), 0); !errors.Is(err, errKoreonAdmissionVerifierUnavailable) {
 		t.Fatalf("expected missing PoP verifier error, got %v", err)
 	}
 }
@@ -218,7 +226,7 @@ func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T)
 		},
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	_, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42, 0)
+	_, err := ResolveKoreonValidatorSet(reader, verifier, testKoreonParentView(parentHash, 42), 0)
 	if !errors.Is(err, errKoreonElectionCandidateLimitExceeded) {
 		t.Fatalf("expected candidate population limit error, got %v", err)
 	}
