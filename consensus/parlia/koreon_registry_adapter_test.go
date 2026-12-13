@@ -8,11 +8,16 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-type koreonRegistryPOPVerifier struct { calls int; err error }
+type koreonRegistryPOPVerifier struct {
+	calls int
+	err error
+}
 
 func (v *koreonRegistryPOPVerifier) VerifyKoreonProofOfPossession(key, proof []byte) error {
 	v.calls++
-	if len(key) != 48 || len(proof) != 96 { return errors.New("unexpected proof wire length") }
+	if len(key) != 48 || len(proof) != 96 {
+		return errors.New("unexpected proof wire length")
+	}
 	return v.err
 }
 
@@ -47,7 +52,9 @@ func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if verifier.calls != 1 { t.Fatalf("expected exactly one PoP verification, got %d", verifier.calls) }
+	if verifier.calls != 1 {
+		t.Fatalf("expected exactly one PoP verification, got %d", verifier.calls)
+	}
 	if reader.gotHash != parentHash || reader.gotNum != 42 {
 		t.Fatal("reader was not asked for the exact parent")
 	}
@@ -77,7 +84,7 @@ func TestResolveKoreonValidatorSetFailsClosedWithoutReader(t *testing.T) {
 func TestResolveKoreonValidatorSetPropagatesReaderError(t *testing.T) {
 	want := errors.New("parent state unavailable")
 	reader := &fakeKoreonRegistryReader{err: want}
-	_, err := ResolveKoreonValidatorSet(reader, common.HexToHash("0x1234"), 42)
+	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42)
 	if !errors.Is(err, want) {
 		t.Fatalf("expected reader error, got %v", err)
 	}
