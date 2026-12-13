@@ -55,6 +55,7 @@ func TestElectKoreonValidatorsFiltersIneligibleCandidates(t *testing.T) {
 	jailed.Jailed = true
 	retiring := electionCandidate(2, 2, 12, 100, 0)
 	retiring.Retiring = true
+	retiring.ExitEpoch = 1
 	unadmitted := electionCandidate(3, 3, 13, 100, 0)
 	unadmitted.AdmissionVerified = false
 	underbonded := electionCandidate(4, 4, 14, 9, 100)
@@ -128,6 +129,41 @@ func TestElectKoreonValidatorsHonorsActivationAndExitEpochs(t *testing.T) {
 	config.CurrentEpoch = 9
 	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{future, exited, active}, config); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
 		t.Fatalf("expected scheduled exit to remove candidate at epoch 9, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsKeepsExitPendingCandidateUntilEffectiveEpoch(t *testing.T) {
+	pendingExit := electionCandidate(1, 1, 11, 10, 0)
+	pendingExit.Retiring = true
+	pendingExit.ExitEpoch = 8
+
+	config := electionConfig(1, 0, 1, 1)
+	config.CurrentEpoch = 7
+	got, err := ElectKoreonValidators([]KoreonElectionCandidate{pendingExit}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Active) != 1 || got.Active[0].Signer != pendingExit.Signer {
+		t.Fatalf("exit-pending candidate was removed before its effective epoch: %+v", got)
+	}
+
+	config.CurrentEpoch = 8
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{pendingExit}, config); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
+		t.Fatalf("candidate must be excluded at its effective exit epoch, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsRejectsInconsistentExitLifecycle(t *testing.T) {
+	withoutEpoch := electionCandidate(1, 1, 11, 10, 0)
+	withoutEpoch.Retiring = true
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{withoutEpoch}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected retiring candidate without effective epoch to fail closed, got %v", err)
+	}
+
+	withoutRetiringFlag := electionCandidate(2, 2, 12, 10, 0)
+	withoutRetiringFlag.ExitEpoch = 8
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{withoutRetiringFlag}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected exit epoch without pending-exit state to fail closed, got %v", err)
 	}
 }
 
