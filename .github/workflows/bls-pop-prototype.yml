@@ -51,7 +51,7 @@ jobs:
           java-version: "21"
       - name: Generate independent PoP fixture with Bouncy Castle
         run: |
-          curl -fsSL https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.85.1/bcprov-jdk15to18-1.85.1.jar -o /tmp/bcprov.jar
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 2 https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk15to18/1.85.1/bcprov-jdk15to18-1.85.1.jar -o /tmp/bcprov.jar
           javac -cp /tmp/bcprov.jar -d /tmp crypto/bls/blst/testdata/generate_bouncycastle_pop_vector.java
           java -cp /tmp:/tmp/bcprov.jar KoreonBouncyCastlePoPVector
       - name: Set up Go
