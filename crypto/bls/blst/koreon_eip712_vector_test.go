@@ -98,3 +98,49 @@ func TestKoreonEIP712AuthorizationSignatureRecovery(t *testing.T) {
 	}
 	t.Logf("Koreon EIP-712 signature vector: signer=%s signature=%s", expected.Hex(), hex.EncodeToString(signature))
 }
+
+
+func TestKoreonEIP712AuthorizationRejectsWrongSignerAndAlteredDigest(t *testing.T) {
+	privateKey, err := crypto.HexToECDSA("0000000000000000000000000000000000000000000000000000000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	domainSeparator, _ := hex.DecodeString("e656ca164a994d6b57f2af168b06f14346cad5d0a03a6ad1d1806a33737a2ece")
+	structHash, _ := hex.DecodeString("f6c8a504278ac3feb58f310979fb7e7b70dbe02e8b3affa1d08bd5b4cedf23c1")
+	digest := crypto.Keccak256([]byte{0x19, 0x01}, domainSeparator, structHash)
+
+	signature, err := crypto.Sign(digest, privateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := crypto.SigToPub(digest, signature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := crypto.PubkeyToAddress(privateKey.PublicKey)
+	if got := crypto.PubkeyToAddress(*recovered); got != expected {
+		t.Fatalf("valid signature recovered %s, want %s", got.Hex(), expected.Hex())
+	}
+
+	wrongSigner := crypto.PubkeyToAddress(crypto.ToECDSAUnsafe(commonTestPrivateKeyBytes()).PublicKey)
+	if expected == wrongSigner {
+		t.Fatal("test fixture unexpectedly produced identical signer addresses")
+	}
+	if got := crypto.PubkeyToAddress(*recovered); got == wrongSigner {
+		t.Fatal("signature unexpectedly authorized wrong signer")
+	}
+
+	alteredDigest := append([]byte(nil), digest...)
+	alteredDigest[0] ^= 0x01
+	alteredRecovered, err := crypto.SigToPub(alteredDigest, signature)
+	if err == nil && crypto.PubkeyToAddress(*alteredRecovered) == expected {
+		t.Fatal("signature unexpectedly valid for altered authorization digest")
+	}
+}
+
+// commonTestPrivateKeyBytes returns a second deterministic, test-only ECDSA key.
+func commonTestPrivateKeyBytes() []byte {
+	key := make([]byte, 32)
+	key[31] = 2
+	return key
+}
