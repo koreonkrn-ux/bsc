@@ -263,6 +263,10 @@ type Parlia struct {
 	lock sync.RWMutex // Protects the signer fields
 
 	ethAPI                     *ethapi.BlockChainAPI
+	// Koreon dependencies must be installed before the engine starts. They are
+	// intentionally separate from the inherited BNB contract API.
+	koreonRegistryReader KoreonValidatorRegistrySnapshotReader
+	koreonPOPVerifier    KoreonProofOfPossessionVerifier
 	VotePool                   consensus.VotePool
 	validatorSetABIBeforeLuban abi.ABI
 	validatorSetABI            abi.ABI
@@ -1022,7 +1026,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 		return nil
 	}
 
-	newValidators, voteAddressMap, err := p.getCurrentValidators(header.ParentHash, new(big.Int).Sub(header.Number, big.NewInt(1)))
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(header.ParentHash, new(big.Int).Sub(header.Number, big.NewInt(1)))
 	if err != nil {
 		return err
 	}
