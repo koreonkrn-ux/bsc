@@ -72,6 +72,11 @@ func TestOpenKoreonParentStateViewFailsClosed(t *testing.T) {
 	if _, err := openKoreonParentStateView(struct{}{}, parent); !errors.Is(err, errKoreonParentStateUnavailable) {
 		t.Fatalf("expected unavailable state provider error, got %v", err)
 	}
+
+	tooLarge := new(big.Int).Lsh(big.NewInt(1), 64)
+	if _, err := openKoreonParentStateView(struct{}{}, &types.Header{Number: tooLarge}); !errors.Is(err, errKoreonParentHeaderMissing) {
+		t.Fatalf("expected invalid parent number error, got %v", err)
+	}
 }
 
 func TestKoreonParentStateViewPropagatesStateReadError(t *testing.T) {
