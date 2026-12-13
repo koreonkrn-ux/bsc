@@ -23,8 +23,9 @@ func TestKoreonPrysmBlstPublicKeyAndVoteSignatureCompatibility(t *testing.T) {
 		t.Fatalf("Parlia's Prysm public-key parser rejected blst key: %v", err)
 	}
 
-	message := []byte("Koreon cross-library vote compatibility fixture")
-	signature := new(blstlib.P2Affine).Sign(sk, message, koreonVoteDST)
+	var message [32]byte
+	copy(message[:], []byte("Koreon cross-library vote compatibility fixture"))
+	signature := new(blstlib.P2Affine).Sign(sk, message[:], koreonVoteDST)
 	signatureBytes := signature.Compress()
 
 	prysmSignature, err := prysmbls.SignatureFromBytes(signatureBytes)
@@ -50,7 +51,9 @@ func TestKoreonPrysmBlstRejectsPoPAsVoteSignature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Prysm signature parser rejected valid compressed PoP point: %v", err)
 	}
-	if prysmProof.FastAggregateVerify([]prysmbls.PublicKey{prysmPK}, pkBytes) {
+	var voteMessage [32]byte
+	copy(voteMessage[:], pkBytes)
+	if prysmProof.FastAggregateVerify([]prysmbls.PublicKey{prysmPK}, voteMessage) {
 		t.Fatal("dedicated-DST PoP was accepted as an ordinary Parlia vote signature")
 	}
 }
