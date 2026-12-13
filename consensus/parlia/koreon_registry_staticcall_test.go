@@ -12,11 +12,18 @@ import (
 
 type koreonStaticCallTestChain struct {
 	config *params.ChainConfig
+	header *types.Header
 }
 
 func (c *koreonStaticCallTestChain) Config() *params.ChainConfig { return c.config }
-func (c *koreonStaticCallTestChain) CurrentHeader() *types.Header { return nil }
-func (c *koreonStaticCallTestChain) GetHeader(common.Hash, uint64) *types.Header { return nil }
+func (c *koreonStaticCallTestChain) CurrentHeader() *types.Header { return c.header }
+func (c *koreonStaticCallTestChain) GetHeader(hash common.Hash, number uint64) *types.Header {
+	if c.header == nil || c.header.Number == nil || !c.header.Number.IsUint64() ||
+		c.header.Number.Uint64() != number || c.header.Hash() != hash {
+		return nil
+	}
+	return c.header
+}
 func (c *koreonStaticCallTestChain) GetHeaderByNumber(uint64) *types.Header { return nil }
 func (c *koreonStaticCallTestChain) GetHeaderByHash(common.Hash) *types.Header { return nil }
 func (c *koreonStaticCallTestChain) Engine() consensus.Engine { return nil }
