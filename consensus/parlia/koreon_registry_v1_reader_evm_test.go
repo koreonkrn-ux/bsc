@@ -1,0 +1,289 @@
+package parlia
+
+import (
+	"math/big"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/tracing"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/params"
+)
+
+type koreonRuntimeJumpPatch struct {
+	position int
+	label    string
+}
+
+type koreonRuntimeDataPatch struct {
+	position int
+	data     []byte
+}
+
+// buildKoreonRegistryV1Runtime creates executable EVM bytecode with selector
+// dispatch and ABI-encoded return data. It is a deterministic contract-runtime
+// fixture, not a production registry implementation or deployment artifact.
+func buildKoreonRegistryV1Runtime(
+	t *testing.T,
+	policy koreonRegistryV1ConsensusParameters,
+	records []koreonRegistryV1CandidateRecord,
+	countOverride *big.Int,
+	commitmentOverride *common.Hash,
+	schemaVersion uint32,
+) []byte {
+	t.Helper()
+	parsed, err := parseKoreonRegistryV1ABI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateAndSortKoreonRegistryV1Records(records); err != nil {
+		t.Fatal(err)
+	}
+	pack := func(method string, args ...interface{}) []byte {
+		t.Helper()
+		output, packErr := parsed.Methods[method].Outputs.Pack(args...)
+		if packErr != nil {
+			t.Fatalf("pack %s output: %v", method, packErr)
+		}
+		return output
+	}
+
+	count := new(big.Int).SetUint64(uint64(len(records)))
+	if countOverride != nil {
+		count.Set(countOverride)
+	}
+	commitment, err := computeKoreonRegistryV1SnapshotCommitment(policy, records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if commitmentOverride != nil {
+		commitment = *commitmentOverride
+	}
+
+	outputs := map[string][]byte{
+		"consensusSchemaVersion": pack("consensusSchemaVersion", schemaVersion),
+		"consensusParameters":    pack("consensusParameters", policy),
+		"candidateCount":         pack("candidateCount", count),
+		"snapshotCommitment":     pack("snapshotCommitment", [32]byte(commitment)),
+	}
+	candidateOutputs := make([][]byte, len(records))
+	for i := range records {
+		candidateOutputs[i] = pack("candidateAt", records[i])
+	}
+
+	var code []byte
+	labels := make(map[string]int)
+	var jumps []koreonRuntimeJumpPatch
+	var dataPatches []koreonRuntimeDataPatch
+	push1 := func(value byte) { code = append(code, 0x60, value) }
+	push2 := func(value uint16) { code = append(code, 0x61, byte(value>>8), byte(value)) }
+	jumpTo := func(label string) {
+		code = append(code, 0x61, 0, 0)
+		jumps = append(jumps, koreonRuntimeJumpPatch{position: len(code) - 2, label: label})
+	}
+	mark := func(label string) {
+		labels[label] = len(code)
+		code = append(code, 0x5b) // JUMPDEST
+	}
+	selector := func(method string) [4]byte { return parsed.Methods[method].ID }
+
+	// Load the first four calldata bytes as a uint32 selector.
+	push1(0)
+	code = append(code, 0x35) // CALLDATALOAD
+	push1(224)
+	code = append(code, 0x1c) // SHR
+	for _, method := range []string{
+		"consensusSchemaVersion", "consensusParameters", "candidateCount",
+		"candidateAt", "snapshotCommitment",
+	} {
+		code = append(code, 0x80, 0x63) // DUP1; PUSH4
+		id := selector(method)
+		code = append(code, id[:]...)
+		code = append(code, 0x14) // EQ
+		if method == "candidateAt" {
+			jumpTo("candidateDispatch")
+		} else {
+			jumpTo("return_" + method)
+		}
+		code = append(code, 0x57) // JUMPI
+	}
+	code = append(code, 0x50) // POP unmatched selector
+	push1(0)
+	push1(0)
+	code = append(code, 0xfd) // REVERT
+
+	// candidateAt(uint256) selects a fixture record by its calldata index.
+	mark("candidateDispatch")
+	code = append(code, 0x50) // POP selector
+	push1(4)
+	code = append(code, 0x35, 0x80) // CALLDATALOAD; DUP1
+	push1(0)
+	code = append(code, 0x14) // EQ
+	if len(candidateOutputs) > 0 {
+		jumpTo("return_candidate_0")
+		code = append(code, 0x57)
+	}
+	if len(candidateOutputs) > 1 {
+		push1(1)
+		code = append(code, 0x14) // EQ
+		jumpTo("return_candidate_1")
+		code = append(code, 0x57)
+	}
+	push1(0)
+	push1(0)
+	code = append(code, 0xfd)
+
+	addReturn := func(label string, data []byte) {
+		mark(label)
+		push2(uint16(len(data)))
+		code = append(code, 0x61, 0, 0) // PUSH2 data offset, patched below
+		dataPatches = append(dataPatches, koreonRuntimeDataPatch{position: len(code) - 2, data: data})
+		push1(0)
+		code = append(code, 0x39) // CODECOPY
+		push2(uint16(len(data)))
+		push1(0)
+		code = append(code, 0xf3) // RETURN
+	}
+	for _, method := range []string{"consensusSchemaVersion", "consensusParameters", "candidateCount"} {
+		addReturn("return_"+method, outputs[method])
+	}
+	for i, output := range candidateOutputs {
+		addReturn("return_candidate_"+string(rune('0'+i)), output)
+	}
+	addReturn("return_snapshotCommitment", outputs["snapshotCommitment"])
+
+	for _, patch := range jumps {
+		destination, ok := labels[patch.label]
+		if !ok || destination > 0xffff {
+			t.Fatalf("invalid runtime jump destination for %s: %d", patch.label, destination)
+		}
+		code[patch.position] = byte(destination >> 8)
+		code[patch.position+1] = byte(destination)
+	}
+	for _, patch := range dataPatches {
+		offset := len(code)
+		if offset > 0xffff {
+			t.Fatalf("runtime fixture data offset exceeds PUSH2: %d", offset)
+		}
+		code[patch.position] = byte(offset >> 8)
+		code[patch.position+1] = byte(offset)
+		code = append(code, patch.data...)
+	}
+	return code
+}
+
+func newKoreonRegistryV1ReaderEVMFixture(
+	t *testing.T,
+	policy koreonRegistryV1ConsensusParameters,
+	records []koreonRegistryV1CandidateRecord,
+	countOverride *big.Int,
+	commitmentOverride *common.Hash,
+	schemaVersion uint32,
+	gasLimit uint64,
+) (*KoreonValidatorRegistryV1Reader, *koreonParentStateView, common.Hash) {
+	t.Helper()
+	code := buildKoreonRegistryV1Runtime(t, policy, records, countOverride, commitmentOverride, schemaVersion)
+	registry := common.HexToAddress("0x1000000000000000000000000000000000000001")
+	profile := registryGasTestConfig(gasLimit)
+	profile.ValidatorRegistryAddress = registry
+	profile.ValidatorRegistryCodeHash = crypto.Keccak256Hash(code)
+
+	chainConfig := *params.BSCChainConfig
+	chainConfig.Koreon = true
+	chainConfig.KoreonConsensus = profile
+
+	canonical, err := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
+	if err != nil {
+		t.Fatalf("create canonical StateDB: %v", err)
+	}
+	canonical.SetCode(registry, code, tracing.CodeChangeUnspecified)
+	root := canonical.IntermediateRoot(false)
+	parent := &types.Header{
+		Number: big.NewInt(42), Difficulty: big.NewInt(1),
+		GasLimit: 30_000_000, Time: 1, Root: root,
+	}
+	chain := &koreonStaticCallTestChain{config: &chainConfig, header: parent}
+	view := &koreonParentStateView{
+		parentHash: parent.Hash(), parentNumber: parent.Number.Uint64(),
+		stateRoot: root, state: canonical,
+	}
+	reader, err := NewKoreonValidatorRegistryV1Reader(chain)
+	if err != nil {
+		t.Fatalf("create V1 reader: %v", err)
+	}
+	return reader, view, root
+}
+
+func TestKoreonRegistryV1ReaderExecutesCompleteSnapshotAgainstStateDB(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	reader, parent, root := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, records, nil, nil, koreonRegistryV1SchemaVersion, 3_000_000,
+	)
+	snapshot, err := reader.ReadKoreonValidatorRegistrySnapshot(parent)
+	if err != nil {
+		t.Fatalf("read complete V1 snapshot: %v", err)
+	}
+	if len(snapshot.Candidates) != 2 {
+		t.Fatalf("candidate count = %d, want 2", len(snapshot.Candidates))
+	}
+	if snapshot.Candidates[0].Operator != common.HexToAddress("0x01") ||
+		snapshot.Candidates[1].Operator != common.HexToAddress("0x02") {
+		t.Fatal("reader did not canonicalize candidates by operator")
+	}
+	if snapshot.Config.ActiveCount != 2 || snapshot.Config.StandbyCount != 1 ||
+		snapshot.Config.CurrentEpoch != 0 {
+		t.Fatalf("unexpected decoded consensus config: %+v", snapshot.Config)
+	}
+	if parent.StateRoot() != root || parent.state.(*state.StateDB).IntermediateRoot(false) != root {
+		t.Fatal("registry STATICCALL mutated the canonical parent state")
+	}
+}
+
+func TestKoreonRegistryV1ReaderAcceptsEmptySnapshot(t *testing.T) {
+	policy, _ := registryV1CommitmentFixture()
+	reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, nil, nil, nil, koreonRegistryV1SchemaVersion, 3_000_000,
+	)
+	snapshot, err := reader.ReadKoreonValidatorRegistrySnapshot(parent)
+	if err != nil {
+		t.Fatalf("read empty V1 snapshot: %v", err)
+	}
+	if len(snapshot.Candidates) != 0 {
+		t.Fatalf("empty snapshot returned %d candidates", len(snapshot.Candidates))
+	}
+}
+
+func TestKoreonRegistryV1ReaderRejectsCountAbovePolicyAndHardLimit(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	for _, count := range []int64{9, 257} {
+		reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+			t, policy, records, big.NewInt(count), nil, koreonRegistryV1SchemaVersion, 3_000_000,
+		)
+		if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != errKoreonRegistryV1CandidateCount {
+			t.Fatalf("count %d: expected bounded-count rejection, got %v", count, err)
+		}
+	}
+}
+
+func TestKoreonRegistryV1ReaderRejectsCommitmentMismatch(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	wrong := common.HexToHash("0xdead")
+	reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, records, nil, &wrong, koreonRegistryV1SchemaVersion, 3_000_000,
+	)
+	if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != errKoreonRegistryV1CommitmentMismatch {
+		t.Fatalf("expected commitment mismatch rejection, got %v", err)
+	}
+}
+
+func TestKoreonRegistryV1ReaderRejectsUnsupportedSchemaVersion(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, records, nil, nil, koreonRegistryV1SchemaVersion+1, 3_000_000,
+	)
+	if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != errKoreonRegistryV1SchemaVersion {
+		t.Fatalf("expected unsupported schema rejection, got %v", err)
+	}
+}
