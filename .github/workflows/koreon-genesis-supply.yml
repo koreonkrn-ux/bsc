@@ -106,7 +106,7 @@ jobs:
       - name: Test Koreon Parlia epoch validator encoding
         run: go test ./consensus/parlia -run "^(TestBuildKoreonParliaValidatorSet|TestEncodeKoreonParliaEpochValidatorBytes)" -count=1
       - name: Test Koreon epoch schedule boundaries
-        run: go test ./consensus/parlia -run "^(TestKoreonEpochSchedule|TestParliaReadsKoreonConsensusProfileWithoutBNBDefaults|TestIsEpochStartForConfigUsesKoreonGenesisAnchor|TestKoreonValidatorSetActivationUsesGenesisAnchorAndOffset|TestKoreonSnapshotProfileValidationFailsClosed|TestKoreonSnapshotNextValidatorChangeUsesActivationOffset|TestKoreonSnapshotInitializationUsesConsensusProfile)$" -count=1
+        run: go test ./consensus/parlia -run "^(TestKoreonEpochSchedule|TestParliaReadsKoreonConsensusProfileWithoutBNBDefaults|TestIsEpochStartForConfigUsesKoreonGenesisAnchor|TestKoreonValidatorSetActivationUsesGenesisAnchorAndOffset|TestKoreonSnapshotProfileValidationFailsClosed|TestKoreonSnapshotNextValidatorChangeUsesActivationOffset|TestKoreonSnapshotInitializationUsesConsensusProfile|TestKoreonRecentSignersSurviveValidatorSetTransition)$" -count=1
       - name: Test Koreon validator registry isolation
         run: go test ./consensus/parlia -run "TestKoreonDoesNotQueryBNBValidatorRegistry" -count=1
       - name: Test Koreon Parlia system-transaction isolation
