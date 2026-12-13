@@ -14,6 +14,7 @@ on:
       - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
       - "crypto/bls/blst/koreon_prysm_compatibility_test.go"
       - "crypto/bls/blst/koreon_aggregate_admission_prototype_test.go"
+      - "consensus/parlia/koreon_*.go"
       - "core/vm/koreon_bls_precompile_prototype_test.go"
       - "go.mod"
       - "go.sum"
