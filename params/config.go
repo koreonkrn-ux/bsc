@@ -2230,6 +2230,6 @@ func (c *ChainConfig) Rules(num *big.Int, isMerge bool, timestamp uint64) Rules 
 		IsJenner:  c.IsJenner(num, timestamp),
 		IsUBT:     isUBT,
 		IsEIP4762: isUBT,
-		IsInBSC:   c.IsInBSC(),
+		IsInBSC:   c.IsBNBNetwork(),
 	}
 }
