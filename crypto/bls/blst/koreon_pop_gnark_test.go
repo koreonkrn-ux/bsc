@@ -19,17 +19,19 @@ func verifyKoreonPoPWithGnark(publicKeyBytes, proofBytes []byte) bool {
 
 	var publicKey gnarkbls.G1Affine
 	n, err := publicKey.SetBytes(publicKeyBytes)
+	encodedPublicKey := publicKey.Bytes()
 	if err != nil || n != len(publicKeyBytes) || publicKey.IsInfinity() ||
 		!publicKey.IsOnCurve() || !publicKey.IsInSubGroup() ||
-		!bytes.Equal(publicKey.Bytes()[:], publicKeyBytes) {
+		!bytes.Equal(encodedPublicKey[:], publicKeyBytes) {
 		return false
 	}
 
 	var proof gnarkbls.G2Affine
 	n, err = proof.SetBytes(proofBytes)
+	encodedProof := proof.Bytes()
 	if err != nil || n != len(proofBytes) || proof.IsInfinity() ||
 		!proof.IsOnCurve() || !proof.IsInSubGroup() ||
-		!bytes.Equal(proof.Bytes()[:], proofBytes) {
+		!bytes.Equal(encodedProof[:], proofBytes) {
 		return false
 	}
 
