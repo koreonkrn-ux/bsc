@@ -111,9 +111,11 @@ func TestElectKoreonValidatorsHonorsActivationAndExitEpochs(t *testing.T) {
 	future := electionCandidate(1, 1, 11, 100, 0)
 	future.ActivationEpoch = 10
 	exited := electionCandidate(2, 2, 12, 100, 0)
+	exited.Retiring = true
 	exited.ExitEpoch = 7
 	active := electionCandidate(3, 3, 13, 10, 0)
 	active.ActivationEpoch = 5
+	active.Retiring = true
 	active.ExitEpoch = 9
 
 	config := electionConfig(1, 0, 1, 1)
