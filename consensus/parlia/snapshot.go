@@ -46,7 +46,10 @@ type Snapshot struct {
 	Hash             common.Hash                       `json:"hash"`                  // Block hash where the snapshot was created
 	EpochLength      uint64                            `json:"epoch_length"`          // Number of Blocks in one epoch
 	BlockInterval    uint64                            `json:"block_interval"`        // Block Interval in milliseconds
-	TurnLength       uint8                             `json:"turn_length"`           // Length of `turn`, meaning the consecutive number of blocks a validator receives priority for block production
+	TurnLength       uint8                             `json:"turn_length"`
+	KoreonSnapshotVersion uint32                       `json:"koreon_snapshot_version,omitempty"`
+	KoreonGenesisBlock uint64                          `json:"koreon_genesis_block,omitempty"`
+	KoreonActivationOffset uint64                      `json:"koreon_activation_offset,omitempty"`           // Length of `turn`, meaning the consecutive number of blocks a validator receives priority for block production
 	Validators       map[common.Address]*ValidatorInfo `json:"validators"`            // Set of authorized validators at this moment
 	Recents          map[uint64]common.Address         `json:"recents"`               // Set of recent validators for spam protections
 	RecentForkHashes map[uint64]string                 `json:"recent_fork_hashes"`    // Set of recent forkHash
@@ -69,6 +72,7 @@ func newSnapshot(
 	validators []common.Address,
 	voteAddrs []types.BLSPublicKey,
 	ethAPI *ethapi.BlockChainAPI,
+	chainConfig *params.ChainConfig,
 ) *Snapshot {
 	snap := &Snapshot{
 		config:           config,
@@ -82,6 +86,16 @@ func newSnapshot(
 		Recents:          make(map[uint64]common.Address),
 		RecentForkHashes: make(map[uint64]string),
 		Validators:       make(map[common.Address]*ValidatorInfo),
+	}
+	if chainConfig != nil && chainConfig.IsKoreon() {
+		if err := chainConfig.ValidateConsensusProfile(); err != nil { panic(fmt.Errorf("invalid Koreon snapshot profile: %w", err)) }
+		profile := chainConfig.KoreonConsensus
+		snap.EpochLength = profile.EpochLength
+		snap.BlockInterval = profile.BlockIntervalMillis
+		snap.TurnLength = uint8(profile.TurnLength)
+		snap.KoreonSnapshotVersion = profile.SnapshotVersion
+		snap.KoreonGenesisBlock = profile.GenesisBlock
+		snap.KoreonActivationOffset = profile.ValidatorSetActivationOffset
 	}
 	for idx, v := range validators {
 		// The luban fork from the genesis block
@@ -112,7 +126,7 @@ func (s validatorsAscending) Less(i, j int) bool { return bytes.Compare(s[i][:],
 func (s validatorsAscending) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
 
 // loadSnapshot loads an existing snapshot from the database.
-func loadSnapshot(config *params.ParliaConfig, sigCache *lru.Cache[common.Hash, common.Address], db ethdb.Database, hash common.Hash, ethAPI *ethapi.BlockChainAPI) (*Snapshot, error) {
+func loadSnapshot(config *params.ParliaConfig, sigCache *lru.Cache[common.Hash, common.Address], db ethdb.Database, hash common.Hash, ethAPI *ethapi.BlockChainAPI, chainConfig *params.ChainConfig) (*Snapshot, error) {
 	blob, err := db.Get(append([]byte("parlia-"), hash[:]...))
 	if err != nil {
 		return nil, err
@@ -121,6 +135,11 @@ func loadSnapshot(config *params.ParliaConfig, sigCache *lru.Cache[common.Hash, 
 	if err := json.Unmarshal(blob, snap); err != nil {
 		return nil, err
 	}
+	if err := validateSnapshotProfile(snap, chainConfig); err != nil { return nil, err }
+	if chainConfig == nil || !chainConfig.IsKoreon() {
+		if snap.KoreonSnapshotVersion != 0 || snap.KoreonGenesisBlock != 0 || snap.KoreonActivationOffset != 0 { return nil, errors.New("Koreon snapshot metadata found on non-Koreon chain") }
+	}
+	if chainConfig == nil || !chainConfig.IsKoreon() {
 	if snap.EpochLength == 0 { // no EpochLength field in old snapshots
 		snap.EpochLength = defaultEpochLength
 	}
@@ -130,12 +149,25 @@ func loadSnapshot(config *params.ParliaConfig, sigCache *lru.Cache[common.Hash, 
 	if snap.TurnLength == 0 { // no TurnLength field in old snapshots
 		snap.TurnLength = defaultTurnLength
 	}
+	}
 
 	snap.config = config
 	snap.sigCache = sigCache
 	snap.ethAPI = ethAPI
 
 	return snap, nil
+}
+
+// validateSnapshotProfile prevents Koreon nodes from accepting stale or foreign snapshots.
+func validateSnapshotProfile(snap *Snapshot, chainConfig *params.ChainConfig) error {
+	if snap == nil || chainConfig == nil { return errors.New("missing snapshot or chain configuration") }
+	if err := chainConfig.ValidateConsensusProfile(); err != nil { return err }
+	if !chainConfig.IsKoreon() { return nil }
+	profile := chainConfig.KoreonConsensus
+	if snap.KoreonSnapshotVersion != profile.SnapshotVersion { return fmt.Errorf("Koreon snapshot version mismatch: have %d, want %d", snap.KoreonSnapshotVersion, profile.SnapshotVersion) }
+	if snap.KoreonGenesisBlock != profile.GenesisBlock || snap.KoreonActivationOffset != profile.ValidatorSetActivationOffset { return errors.New("Koreon snapshot genesis or validator activation parameters mismatch") }
+	if snap.EpochLength != profile.EpochLength || snap.BlockInterval != profile.BlockIntervalMillis || uint64(snap.TurnLength) != profile.TurnLength { return errors.New("Koreon snapshot consensus parameters mismatch") }
+	return nil
 }
 
 // store inserts the snapshot into the database.
@@ -158,6 +190,9 @@ func (s *Snapshot) copy() *Snapshot {
 		EpochLength:      s.EpochLength,
 		BlockInterval:    s.BlockInterval,
 		TurnLength:       s.TurnLength,
+		KoreonSnapshotVersion: s.KoreonSnapshotVersion,
+		KoreonGenesisBlock: s.KoreonGenesisBlock,
+		KoreonActivationOffset: s.KoreonActivationOffset,
 		Validators:       make(map[common.Address]*ValidatorInfo),
 		Recents:          make(map[uint64]common.Address),
 		RecentForkHashes: make(map[uint64]string),
