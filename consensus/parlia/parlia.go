@@ -629,7 +629,7 @@ func (p *Parlia) VerifyUnsealedHeader(chain consensus.ChainHeaderReader, header 
 	}
 	// Ensure that the extra-data contains a signer list on checkpoint, but none otherwise
 	signersBytes := getValidatorBytesFromHeader(header, p.chainConfig, epochLength)
-	isEpoch := isEpochStartForConfig(number, p.chainConfig, epochLength)
+	isEpoch := isValidatorSetCheckpointForConfig(number, p.chainConfig, epochLength)
 	if !isEpoch && len(signersBytes) != 0 {
 		return errExtraValidators
 	}
