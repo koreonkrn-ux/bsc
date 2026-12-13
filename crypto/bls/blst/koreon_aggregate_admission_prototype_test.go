@@ -82,4 +82,52 @@ func TestKoreonValidatorKeyUniquenessPrototype(t *testing.T) {
 	if koreonTestHasUniquePublicKeys([][]byte{first, make([]byte, 47)}) {
 		t.Fatal("invalid-length public key was accepted by uniqueness prototype")
 	}
+
+// This adversarial fixture demonstrates the rogue-public-key failure mode of
+// same-message FastAggregateVerify when a verifier skips proof-of-possession.
+// The test is intentionally isolated and does not alter Parlia or admission.
+func TestKoreonRogueKeyAttackRequiresProofOfPossession(t *testing.T) {
+	var message [32]byte
+	copy(message[:], []byte("Koreon rogue-key adversarial fixture"))
+
+	victimSK := testSecretKey(0xa1)
+	attackerSK := testSecretKey(0xa2)
+	victimPK := new(blstlib.P1Affine).From(victimSK)
+	attackerPK := new(blstlib.P1Affine).From(attackerSK)
+
+	// roguePK = attackerPK - victimPK, so victimPK + roguePK = attackerPK.
+	// The attacker knows attackerSK but does not know the discrete log of roguePK.
+	roguePK := new(blstlib.P1).Add(attackerPK).Sub(victimPK).ToAffine()
+	if !roguePK.KeyValidate() {
+		t.Fatal("constructed rogue public key is not a valid subgroup point")
+	}
+
+	victimPrysmPK, err := prysmbls.PublicKeyFromBytes(victimPK.Compress())
+	if err != nil {
+		t.Fatalf("Prysm rejected victim key: %v", err)
+	}
+	roguePrysmPK, err := prysmbls.PublicKeyFromBytes(roguePK.Compress())
+	if err != nil {
+		t.Fatalf("Prysm rejected rogue key encoding: %v", err)
+	}
+
+	// The attacker signs only once, using its own secret key. Without PoP,
+	// the aggregate public key collapses to attackerPK and verification passes.
+	attackerSignature := new(blstlib.P2Affine).Sign(attackerSK, message[:], koreonVoteDST)
+	aggregateBytes := attackerSignature.Compress()
+	aggregate, err := prysmbls.SignatureFromBytes(aggregateBytes)
+	if err != nil {
+		t.Fatalf("Prysm rejected attacker signature encoding: %v", err)
+	}
+	if !aggregate.FastAggregateVerify([]prysmbls.PublicKey{victimPrysmPK, roguePrysmPK}, message) {
+		t.Fatal("expected the deliberately vulnerable no-PoP aggregate fixture to demonstrate the rogue-key condition")
+	}
+
+	// The attacker's genuine PoP proves possession of attackerPK, not roguePK.
+	attackerPoP, _ := prototypePoP(attackerSK)
+	if err := VerifyKoreonProofOfPossession(roguePK.Compress(), attackerPoP); err == nil {
+		t.Fatal("attacker's PoP was incorrectly accepted for the rogue public key")
+	}
+}
+
 }
