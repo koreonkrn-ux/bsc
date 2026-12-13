@@ -119,3 +119,25 @@ func TestKoreonBNBChainBoundPrototypeRejectsMalformedInputs(t *testing.T) {
 		t.Fatal("95-byte proof was accepted")
 	}
 }
+
+
+// TestKoreonBNBCrossLanguageVectorPrint emits a deterministic wire vector for
+// the Solidity/Foundry parity test. The seed and values are public test fixtures;
+// they must never be used for validator keys.
+func TestKoreonBNBCrossLanguageVectorPrint(t *testing.T) {
+	sk := testSecretKey(0x71)
+	var operator [20]byte
+	operator[19] = 0xa1
+	var chainID [32]byte
+	chainID[31] = 0x42
+
+	pubkey := new(blstlib.P1Affine).From(sk).Compress()
+	digest, ok := prototypeBNBProofMessage(operator, pubkey, chainID)
+	if !ok {
+		t.Fatal("failed to construct cross-language test vector")
+	}
+	t.Logf("KOREON_VECTOR_OPERATOR=%x", operator)
+	t.Logf("KOREON_VECTOR_PUBKEY=%x", pubkey)
+	t.Logf("KOREON_VECTOR_CHAIN_ID=%x", chainID)
+	t.Logf("KOREON_VECTOR_DIGEST=%x", digest)
+}
