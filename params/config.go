@@ -833,6 +833,11 @@ func (c *ChainConfig) Description() string {
 }
 
 // String implements the fmt.Stringer interface.
+// IsBNBNetwork reports whether this configuration uses BNB network policy (as distinct from Parlia consensus capability).
+func (c *ChainConfig) IsBNBNetwork() bool {
+	return c != nil && c.IsInBSC() && !c.IsKoreon()
+}
+
 // IsKoreon reports whether this configuration explicitly selects the Koreon protocol profile.
 func (c *ChainConfig) IsKoreon() bool {
 	return c != nil && c.Koreon
