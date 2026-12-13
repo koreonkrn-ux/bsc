@@ -32,7 +32,7 @@ func buildKoreonRegistryV1Runtime(
 	countOverride *big.Int,
 	commitmentOverride *common.Hash,
 	schemaVersion uint32,
-) []byte {
+) ([]byte, map[common.Hash]common.Hash) {
 	t.Helper()
 	parsed, err := parseKoreonRegistryV1ABI()
 	if err != nil {
@@ -72,7 +72,22 @@ func buildKoreonRegistryV1Runtime(
 	for i := range records {
 		candidateOutputs[i] = pack("candidateAt", records[i])
 	}
+	if len(candidateOutputs) > 0 {
+		wordCount := len(candidateOutputs[0]) / 32
+		for i, output := range candidateOutputs {
+			if len(output)%32 != 0 || len(output) != len(candidateOutputs[0]) {
+				t.Fatalf("candidate ABI output %d has inconsistent word layout", i)
+			}
+			for word := 0; word < wordCount; word++ {
+				slot := uint64(1 + i*wordCount + word)
+				key := common.BigToHash(new(big.Int).SetUint64(slot))
+				value := common.BytesToHash(output[word*32 : (word+1)*32])
+				candidateStorage[key] = value
+			}
+		}
+	}
 
+	candidateStorage := make(map[common.Hash]common.Hash)
 	var code []byte
 	labels := make(map[string]int)
 	var jumps []koreonRuntimeJumpPatch
@@ -114,11 +129,9 @@ func buildKoreonRegistryV1Runtime(
 	push1(0)
 	code = append(code, 0xfd) // REVERT
 
-	// candidateAt(uint256) uses one contiguous fixed-width table. Every
-	// record has the same ABI size because the BLS key and proof lengths are
-	// validated as fixed 48-byte and 96-byte values. This avoids one jump branch
-	// and one code-copy routine per candidate, keeping the 256-record fixture
-	// below EVM runtime-code limits.
+	// candidateAt(uint256) reads a compact storage-backed table. ABI return
+	// words live in StateDB storage rather than runtime bytecode, so a full
+	// 256-candidate fixture does not exceed the EVM 24 KiB code-size limit.
 	mark("candidateDispatch")
 	code = append(code, 0x50) // POP selector
 	if len(candidateOutputs) == 0 {
@@ -131,24 +144,33 @@ func buildKoreonRegistryV1Runtime(
 				t.Fatalf("candidate ABI output %d has inconsistent size", i)
 			}
 		}
+		if len(candidateOutputs[0])%32 != 0 {
+			t.Fatalf("candidate ABI output is not word aligned: %d", len(candidateOutputs[0]))
+		}
+		wordCount := len(candidateOutputs[0]) / 32
+		if wordCount > 255 {
+			t.Fatalf("candidate ABI output has too many words: %d", wordCount)
+		}
 		push1(4)
 		code = append(code, 0x35) // CALLDATALOAD: candidate index
-		push2(uint16(len(candidateOutputs[0])))
+		push1(byte(wordCount))
 		code = append(code, 0x02) // MUL
-		code = append(code, 0x61, 0, 0) // PUSH2 candidate table offset
-		candidateTablePatch := len(code) - 2
-		code = append(code, 0x01) // ADD
-		push2(uint16(len(candidateOutputs[0])))
-		push1(0)
-		code = append(code, 0x39) // CODECOPY
+		push1(1)
+		code = append(code, 0x01) // ADD: reserve slot zero for non-candidate data
+		for word := 0; word < wordCount; word++ {
+			code = append(code, 0x80) // DUP1: candidate's first storage slot
+			if word > 0 {
+				push1(byte(word))
+				code = append(code, 0x01) // ADD: word offset
+			}
+			code = append(code, 0x54) // SLOAD
+			push2(uint16(word * 32))
+			code = append(code, 0x52) // MSTORE
+		}
+		code = append(code, 0x50) // POP base slot
 		push2(uint16(len(candidateOutputs[0])))
 		push1(0)
 		code = append(code, 0xf3) // RETURN
-		combined := make([]byte, 0, len(candidateOutputs)*len(candidateOutputs[0]))
-		for _, output := range candidateOutputs {
-			combined = append(combined, output...)
-		}
-		dataPatches = append(dataPatches, koreonRuntimeDataPatch{position: candidateTablePatch, data: combined})
 	}
 
 	addReturn := func(label string, data []byte) {
@@ -184,7 +206,7 @@ func buildKoreonRegistryV1Runtime(
 		code[patch.position+1] = byte(offset)
 		code = append(code, patch.data...)
 	}
-	return code
+	return code, candidateStorage
 }
 
 func newKoreonRegistryV1ReaderEVMFixture(
@@ -197,7 +219,7 @@ func newKoreonRegistryV1ReaderEVMFixture(
 	gasLimit uint64,
 ) (*KoreonValidatorRegistryV1Reader, *koreonParentStateView, common.Hash) {
 	t.Helper()
-	code := buildKoreonRegistryV1Runtime(t, policy, records, countOverride, commitmentOverride, schemaVersion)
+	code, candidateStorage := buildKoreonRegistryV1Runtime(t, policy, records, countOverride, commitmentOverride, schemaVersion)
 	registry := common.HexToAddress("0x1000000000000000000000000000000000000001")
 	profile := registryGasTestConfig(gasLimit)
 	profile.ValidatorRegistryAddress = registry
@@ -212,6 +234,9 @@ func newKoreonRegistryV1ReaderEVMFixture(
 		t.Fatalf("create canonical StateDB: %v", err)
 	}
 	canonical.SetCode(registry, code, tracing.CodeChangeUnspecified)
+	for key, value := range candidateStorage {
+		canonical.SetState(registry, key, value, tracing.StateChangeUnspecified)
+	}
 	root := canonical.IntermediateRoot(false)
 	parent := &types.Header{
 		Number: big.NewInt(42), Difficulty: big.NewInt(1),
