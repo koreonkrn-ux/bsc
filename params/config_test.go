@@ -17,6 +17,7 @@
 package params
 
 import (
+	"encoding/json"
 	"math"
 	"math/big"
 	"reflect"
@@ -231,6 +232,25 @@ func TestKoreonConsensusProfileValidation(t *testing.T) {
 	require.Error(t, base.ValidateConsensusProfile(), "Koreon parameters without Koreon profile must fail")
 	bnb := &ChainConfig{ChainID: big.NewInt(56), Parlia: &ParliaConfig{}}
 	require.NoError(t, bnb.ValidateConsensusProfile(), "BNB profile remains unaffected")
+}
+
+
+func TestKoreonConsensusConfigJSONRoundTripPreservesRegistryGasLimit(t *testing.T) {
+	original := validKoreonConsensusConfig()
+	encoded, err := json.Marshal(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded KoreonConsensusConfig
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(original, &decoded) {
+		t.Fatalf("Koreon consensus config JSON round trip changed fields: original=%+v decoded=%+v", original, &decoded)
+	}
+	if decoded.RegistrySnapshotGasLimit != original.RegistrySnapshotGasLimit {
+		t.Fatalf("registry snapshot gas limit = %d, want %d", decoded.RegistrySnapshotGasLimit, original.RegistrySnapshotGasLimit)
+	}
 }
 
 func TestKoreonConsensusConfigCompatibility(t *testing.T) {
