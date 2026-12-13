@@ -122,7 +122,10 @@ func FuzzVerifyKoreonProofOfPossession(f *testing.F) {
 	f.Fuzz(func(t *testing.T, publicKeyBytes, proofBytes []byte) {
 		// Both implementations must be total over attacker-controlled input:
 		// malformed data returns rejection rather than panicking.
-		_ = VerifyKoreonProofOfPossession(publicKeyBytes, proofBytes)
-		_ = verifyKoreonPoPWithGnark(publicKeyBytes, proofBytes)
+		blstAccepts := VerifyKoreonProofOfPossession(publicKeyBytes, proofBytes) == nil
+		gnarkAccepts := verifyKoreonPoPWithGnark(publicKeyBytes, proofBytes)
+		if blstAccepts != gnarkAccepts {
+			t.Fatalf("differential disagreement: blst=%t gnark=%t", blstAccepts, gnarkAccepts)
+		}
 	})
 }
