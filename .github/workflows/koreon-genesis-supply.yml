@@ -134,3 +134,5 @@ jobs:
       # fallback adapter remains fail-closed; do not apply this tag globally.
       - name: Compile core package
         run: go test ./core -run "^$" -count=1
+      - name: Run complete Koreon Parlia package tests
+        run: go test ./consensus/parlia -count=1
