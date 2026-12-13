@@ -35,7 +35,7 @@ type KoreonElectionCandidate struct {
 	Retiring          bool // Legacy alias for pre-V1 callers; new readers set ExitScheduled.
 	ExitScheduled     bool
 	ActivationEpoch   uint64
-	ExitEpoch         uint64 // zero means no scheduled exit
+	ExitEpoch         uint64 // meaningful when ExitScheduled or the legacy Retiring alias is set
 }
 
 // KoreonElectionConfig contains protocol parameters. No economic defaults are
@@ -109,7 +109,6 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
 			candidate.DelegatedBond.BitLen() > 256 ||
 			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
-			((candidate.Retiring || candidate.ExitScheduled) && candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
 			(candidate.ExitEpoch != 0 && !(candidate.Retiring || candidate.ExitScheduled)) ||
 			(candidate.Retiring && candidate.ExitEpoch == 0 && !candidate.ExitScheduled) {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
