@@ -38,7 +38,7 @@ type koreonParentStateView struct {
 }
 
 func openKoreonParentStateView(provider interface{}, parent *types.Header) (*koreonParentStateView, error) {
-	if parent == nil || parent.Number == nil {
+	if parent == nil || parent.Number == nil || !parent.Number.IsUint64() {
 		return nil, errKoreonParentHeaderMissing
 	}
 	stateProvider, ok := provider.(koreonStateAtProvider)
