@@ -295,8 +295,8 @@ func TestKoreonRegistryV1ReaderReadsMaximumCandidatePopulation(t *testing.T) {
 	records := make([]koreonRegistryV1CandidateRecord, 256)
 	for i := range records {
 		pubkey := make([]byte, 48)
-		pubkey[0] = byte(i >> 8)
-		pubkey[1] = byte(i)
+		pubkey[0] = byte((i + 1) >> 8)
+		pubkey[1] = byte(i + 1)
 		proof := make([]byte, 96)
 		for j := range proof {
 			proof[j] = byte(i + j + 1)
