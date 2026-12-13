@@ -202,6 +202,7 @@ func TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T)
 	if candidates[2].VotePubkey[0] == first.Active[0].VotePubkey[0] {
 		t.Fatal("result aliases candidate input")
 	}
+}
 
 func TestElectKoreonValidatorsRejectsCandidatePopulationAboveConfiguredMaximum(t *testing.T) {
     candidates := []KoreonElectionCandidate{
@@ -215,4 +216,3 @@ func TestElectKoreonValidatorsRejectsCandidatePopulationAboveConfiguredMaximum(t
     }
 }
 
-}
