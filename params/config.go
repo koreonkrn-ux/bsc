@@ -890,7 +890,8 @@ func koreonConsensusConfigEqual(a, b *KoreonConsensusConfig) bool {
 		a.SnapshotVersion == b.SnapshotVersion &&
 		a.ValidatorSetActivationOffset == b.ValidatorSetActivationOffset &&
 		a.ValidatorRegistryAddress == b.ValidatorRegistryAddress &&
-		a.ValidatorRegistryCodeHash == b.ValidatorRegistryCodeHash
+		a.ValidatorRegistryCodeHash == b.ValidatorRegistryCodeHash &&
+		a.RegistrySnapshotGasLimit == b.RegistrySnapshotGasLimit
 }
 
 type ParliaConfig struct {
