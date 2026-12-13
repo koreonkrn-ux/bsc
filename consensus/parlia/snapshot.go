@@ -541,6 +541,18 @@ func (s *Snapshot) inturnValidator() common.Address {
 }
 
 func (s *Snapshot) nexValidatorsChangeBlock() uint64 {
+	if s.KoreonSnapshotVersion != 0 {
+		genesis := s.KoreonGenesisBlock
+		offset := s.KoreonActivationOffset
+		if offset > math.MaxUint64-genesis { return math.MaxUint64 }
+		first := genesis + offset
+		if s.Number < first { return first }
+		withinEpoch := (s.Number-genesis) % s.EpochLength
+		delta := (offset + s.EpochLength - withinEpoch) % s.EpochLength
+		if delta == 0 { delta = s.EpochLength }
+		if delta > math.MaxUint64-s.Number { return math.MaxUint64 }
+		return s.Number + delta
+	}
 	epochLength := s.EpochLength
 	currentEpoch := s.Number - s.Number%epochLength
 	checkLen := s.minerHistoryCheckLen()
