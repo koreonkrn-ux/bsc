@@ -1,7 +1,7 @@
 //go:build ((linux && amd64) || (linux && arm64) || (darwin && amd64) || (darwin && arm64) || (windows && amd64)) && !blst_disabled
 
 // Package blst contains Koreon BLS helpers built on the pinned blst binding.
-// This proof-of-possession helper is not yet called by Parlia or validator admission.
+// Parlia uses this helper for Koreon candidate proof-of-possession admission.
 package blst
 
 import (
