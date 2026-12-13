@@ -133,6 +133,7 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 
 		if !candidate.AdmissionVerified || candidate.Jailed ||
 			candidate.ActivationEpoch > config.CurrentEpoch ||
+			((candidate.Retiring || candidate.ExitScheduled) && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
 			((candidate.Retiring || candidate.ExitScheduled) && config.CurrentEpoch >= candidate.ExitEpoch) ||
 			candidate.SelfBond.Cmp(config.MinimumSelfBond) < 0 ||
 			electionBond(candidate).Cmp(config.MinimumTotalBond) < 0 {
