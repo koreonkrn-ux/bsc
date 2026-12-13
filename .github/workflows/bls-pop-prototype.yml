@@ -1,0 +1,38 @@
+name: BLS PoP prototype tests
+
+on:
+  push:
+    branches:
+      - koreon-dev
+    paths:
+      - "crypto/bls/blst/pop_prototype_test.go"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/bls-pop-prototype.yml"
+  pull_request:
+    branches:
+      - koreon-dev
+    paths:
+      - "crypto/bls/blst/pop_prototype_test.go"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/bls-pop-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bls-pop-prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run isolated BLS PoP prototype tests
+        run: go test ./crypto/bls/blst -run '^TestKoreonPoPPrototype' -count=1
