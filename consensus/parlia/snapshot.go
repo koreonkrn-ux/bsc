@@ -384,6 +384,7 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 
 		snap.RecentForkHashes[number] = hex.EncodeToString(header.Extra[extraVanity-nextForkHashSize : extraVanity])
 
+		if !chainConfig.IsKoreon() {
 		if chainConfig.IsFermi(header.Number, header.Time) {
 			snap.BlockInterval = fermiBlockInterval
 		} else if chainConfig.IsMaxwell(header.Number, header.Time) {
@@ -404,6 +405,7 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 			chainConfig.IsMaxwell(header.Number, header.Time) &&
 			nextBlockNumber%maxwellEpochLength == 0 {
 			snap.EpochLength = maxwellEpochLength
+		}
 		}
 		// Koreon switches the validator set at its genesis-anchored activation offset.
 		// The activation block is verified by the outgoing set; the new set signs the next block.
