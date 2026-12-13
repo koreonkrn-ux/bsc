@@ -97,3 +97,22 @@ func TestKoreonRegistryV1SnapshotCommitmentEncodingMatchesKeccak(t *testing.T) {
 		t.Fatalf("commitment mismatch: have %s want %s", got, want)
 	}
 }
+
+
+func TestKoreonRegistryV1SnapshotCommitmentGoldenVectorCapture(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	if err := validateAndSortKoreonRegistryV1Records(records); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := packKoreonRegistryV1SnapshotCommitment(policy, records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := computeKoreonRegistryV1SnapshotCommitment(policy, records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("KOREON_GOLDEN_POLICY_HASH=%x", policy.PolicyHash)
+	t.Logf("KOREON_GOLDEN_ABI_BYTES=%x", encoded)
+	t.Logf("KOREON_GOLDEN_COMMITMENT=%s", hash.Hex())
+}
