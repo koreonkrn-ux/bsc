@@ -20,6 +20,7 @@ type fakeKoreonReadOnlyState struct {
 
 func (s *fakeKoreonReadOnlyState) Exist(common.Address) bool { return s.exists }
 func (s *fakeKoreonReadOnlyState) GetCode(common.Address) []byte { return s.code }
+func (s *fakeKoreonReadOnlyState) GetCodeHash(common.Address) common.Hash { return s.codeHash }
 func (s *fakeKoreonReadOnlyState) GetNonce(common.Address) uint64 { return s.nonce }
 func (s *fakeKoreonReadOnlyState) GetState(_ common.Address, slot common.Hash) common.Hash {
 	return s.slots[slot]
