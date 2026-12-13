@@ -1,6 +1,6 @@
 # Koreon Validator Registry V1 Reader — Gate 64
 
-Status: IMPLEMENTED IN BRANCH / CI PENDING / DEPLOYED BYTECODE VECTORS STILL REQUIRED
+Status: IMPLEMENTED AND DEFAULT-WIRED / CI PASSED / SOLIDITY GOLDEN VECTORS AND DEPLOYED-BYTECODE INTEGRATION STILL REQUIRED
 
 ## Implementation
 
@@ -28,7 +28,7 @@ Parlia's validator-resolution path now creates this reader by default when no te
 
 New tests cover deterministic commitment encoding and duplicate operator/signer/BLS-key rejection. The Genesis Supply Guard workflow now includes the reader and commitment files in push and pull-request path filters, and has a targeted reader/codec test step.
 
-CI is pending at the time of this document update. Do not mark Gate 64 passed until the reader-specific test, package compilation, and full Parlia package suite all pass.
+Workflow #172 (run ID `49174304294`), job ID `151272135401`, completed successfully. All 26 validation steps passed, including the V1 reader/commitment tests, Parlia package compilation, core package compilation, and the complete `consensus/parlia` test suite. The resolver integration tests also passed after the default-reader wiring change. This is a CI pass for the current Go implementation; it is not yet a Solidity/Go golden-vector proof or an end-to-end execution against deployed registry runtime bytecode.
 
 ## Remaining blockers
 
