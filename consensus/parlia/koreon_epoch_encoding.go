@@ -61,7 +61,7 @@ func EncodeKoreonParliaEpochValidatorBytes(result KoreonElectionResult) ([]byte,
 	for i, validator := range validators {
 		offset := i * (common.AddressLength + types.BLSPublicKeyLength)
 		copy(encoded[offset:offset+common.AddressLength], validator[:])
-		copy(encoded[offset+common.AddressLength:offset+common.AddressLength+types.BLSPublicKeyLength], voteKeys[validator][:])
+		voteKey := voteKeys[validator]\n\t\tcopy(encoded[offset+common.AddressLength:offset+common.AddressLength+types.BLSPublicKeyLength], voteKey[:])
 	}
 	return encoded, nil
 }
