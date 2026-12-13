@@ -102,7 +102,7 @@ func TestKoreonBNBChainBoundPrototypeRejectsWrongVoteKey(t *testing.T) {
 	var chainID [32]byte
 	chainID[31] = 0x42
 
-	pubkey, proof := prototypeBNBCreateProof(sk, operator, chainID)
+	_, proof := prototypeBNBCreateProof(sk, operator, chainID)
 	otherPubkey := new(blstlib.P1Affine).From(testSecretKey(0x65)).Compress()
 	if prototypeBNBVerifyProof(operator, otherPubkey, proof, chainID) {
 		t.Fatal("proof was accepted for a different vote public key")
