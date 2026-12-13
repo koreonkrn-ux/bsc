@@ -25,7 +25,8 @@ type KoreonValidatorRegistrySnapshot struct {
 
 // KoreonValidatorRegistrySnapshotReader supplies the registry view for the
 // exact parent block being processed. Implementations must be deterministic
-// across nodes and must derive AdmissionVerified from consensus state.
+// across nodes and return the raw VotePubkey and VoteProof bytes from that
+// state. AdmissionVerified is untrusted input and is overwritten by resolver.
 type KoreonValidatorRegistrySnapshotReader interface {
 	ReadKoreonValidatorRegistrySnapshot(parentHash common.Hash, parentNumber uint64) (KoreonValidatorRegistrySnapshot, error)
 }
