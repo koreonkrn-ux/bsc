@@ -53,6 +53,7 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, ver
 	config := KoreonElectionConfig{
 		ActiveCount:      snapshot.Config.ActiveCount,
 		StandbyCount:     snapshot.Config.StandbyCount,
+		MaximumCandidates: snapshot.Config.MaximumCandidates,
 		MinimumSelfBond:  cloneElectionBigInt(snapshot.Config.MinimumSelfBond),
 		MinimumTotalBond: cloneElectionBigInt(snapshot.Config.MinimumTotalBond),
 		CurrentEpoch:     snapshot.Config.CurrentEpoch,
