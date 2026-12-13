@@ -345,12 +345,17 @@ func TestKoreonRegistryV1ReaderAcceptsEmptySnapshot(t *testing.T) {
 
 func TestKoreonRegistryV1ReaderRejectsCountAbovePolicyAndHardLimit(t *testing.T) {
 	policy, records := registryV1CommitmentFixture()
-	for _, count := range []int64{9, 257} {
+	counts := []*big.Int{
+		big.NewInt(9),   // Above the on-chain policy maximum.
+		big.NewInt(257), // Above the protocol hard limit.
+		new(big.Int).Lsh(big.NewInt(1), 64), // Cannot be represented as uint64.
+	}
+	for _, count := range counts {
 		reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
-			t, policy, records, big.NewInt(count), nil, koreonRegistryV1SchemaVersion, 3_000_000,
+			t, policy, records, count, nil, koreonRegistryV1SchemaVersion, 3_000_000,
 		)
 		if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != errKoreonRegistryV1CandidateCount {
-			t.Fatalf("count %d: expected bounded-count rejection, got %v", count, err)
+			t.Fatalf("count %s: expected bounded-count rejection, got %v", count, err)
 		}
 	}
 }
