@@ -15,6 +15,7 @@ var (
 // koreonRegistrySnapshotGasBudget is shared by every STATICCALL in one
 // complete registry snapshot read. It is created from the active chain profile.
 type koreonRegistrySnapshotGasBudget struct {
+	limit     uint64
 	remaining uint64
 }
 
@@ -22,7 +23,7 @@ func newKoreonRegistrySnapshotGasBudget(config *params.KoreonConsensusConfig) (*
 	if config == nil || config.Validate() != nil || config.RegistrySnapshotGasLimit == 0 {
 		return nil, errKoreonRegistryGasBudget
 	}
-	return &koreonRegistrySnapshotGasBudget{remaining: config.RegistrySnapshotGasLimit}, nil
+	return &koreonRegistrySnapshotGasBudget{limit: config.RegistrySnapshotGasLimit, remaining: config.RegistrySnapshotGasLimit}, nil
 }
 
 func (b *koreonRegistrySnapshotGasBudget) allowance() (uint64, error) {
@@ -51,6 +52,10 @@ func (b *koreonRegistrySnapshotGasBudget) charge(initial uint64, remaining vm.Ga
 	}
 	b.remaining -= used
 	return used, nil
+}
+
+func (b *koreonRegistrySnapshotGasBudget) matchesProfileLimit(limit uint64) bool {
+	return b != nil && limit != 0 && b.limit == limit
 }
 
 func (b *koreonRegistrySnapshotGasBudget) remainingGas() uint64 {
