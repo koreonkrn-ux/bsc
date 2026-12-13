@@ -44,7 +44,7 @@ func (r *fakeKoreonRegistryReader) ReadKoreonValidatorRegistrySnapshot(parent Ko
 func testKoreonParentView(hash common.Hash, number uint64) KoreonParentStateView {
 	return &koreonParentStateView{
 		parentHash: hash, parentNumber: number, stateRoot: common.HexToHash("0xabc"),
-		state: &fakeKoreonReadOnlyState{slots: map[common.Hash]common.Hash{}},
+		state: &fakeKoreonReadOnlyState{codeHash: common.HexToHash("0x1234"), slots: map[common.Hash]common.Hash{}},
 	}
 }
 
