@@ -401,13 +401,13 @@ func getValidatorBytesFromHeader(header *types.Header, chainConfig *params.Chain
 	}
 
 	if !chainConfig.IsLuban(header.Number) {
-		if isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) && (len(header.Extra)-extraSeal-extraVanity)%validatorBytesLengthBeforeLuban != 0 {
+		if isValidatorSetCheckpointForConfig(header.Number.Uint64(), chainConfig, epochLength) && (len(header.Extra)-extraSeal-extraVanity)%validatorBytesLengthBeforeLuban != 0 {
 			return nil
 		}
 		return header.Extra[extraVanity : len(header.Extra)-extraSeal]
 	}
 
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
+	if !isValidatorSetCheckpointForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		return nil
 	}
 	num := int(header.Extra[extraVanity])
@@ -434,7 +434,7 @@ func getVoteAttestationFromHeader(header *types.Header, chainConfig *params.Chai
 	}
 
 	var attestationBytes []byte
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
+	if !isValidatorSetCheckpointForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		attestationBytes = header.Extra[extraVanity : len(header.Extra)-extraSeal]
 	} else {
 		num := int(header.Extra[extraVanity])
@@ -1028,7 +1028,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
+	if !isValidatorSetCheckpointForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1060,6 +1060,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 }
 
 func (p *Parlia) prepareTurnLength(chain consensus.ChainHeaderReader, header *types.Header) error {
+	if p.chainConfig.IsKoreon() { return nil }
 	epochLength, err := p.epochLength(chain, header, nil)
 	if err != nil {
 		return err
@@ -1258,7 +1259,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
+	if !isValidatorSetCheckpointForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1299,6 +1300,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 }
 
 func (p *Parlia) verifyTurnLength(chain consensus.ChainHeaderReader, header *types.Header) error {
+	if p.chainConfig.IsKoreon() { return nil }
 	epochLength, err := p.epochLength(chain, header, nil)
 	if err != nil {
 		return err
