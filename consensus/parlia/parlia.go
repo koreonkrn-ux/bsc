@@ -1053,7 +1053,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 			return err
 		}
 	}
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(parent, parentState)
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chainContext{ChainHeaderReader: chain, parlia: p}, parent, parentState)
 	if err != nil {
 		return err
 	}
@@ -1298,7 +1298,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 			return err
 		}
 	}
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(parent, parentState)
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chainContext{ChainHeaderReader: chain, parlia: p}, parent, parentState)
 	if err != nil {
 		return err
 	}
