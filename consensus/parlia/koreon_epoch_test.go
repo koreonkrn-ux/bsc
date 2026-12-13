@@ -1,0 +1,55 @@
+package parlia
+
+import (
+	"errors"
+	"math"
+	"testing"
+)
+
+func TestKoreonEpochScheduleUsesGenesisAnchorAndExactBoundaries(t *testing.T) {
+	schedule := KoreonEpochSchedule{GenesisBlock: 100, EpochLength: 10}
+	cases := []struct {
+		block uint64
+		epoch uint64
+		start bool
+	}{
+		{block: 100, epoch: 0, start: true},
+		{block: 101, epoch: 0, start: false},
+		{block: 109, epoch: 0, start: false},
+		{block: 110, epoch: 1, start: true},
+		{block: 119, epoch: 1, start: false},
+		{block: 120, epoch: 2, start: true},
+	}
+	for _, tc := range cases {
+		got, err := schedule.EpochAt(tc.block)
+		if err != nil || got != tc.epoch {
+			t.Fatalf("EpochAt(%d) = %d, %v; want %d", tc.block, got, err, tc.epoch)
+		}
+		if gotStart := schedule.IsEpochStart(tc.block); gotStart != tc.start {
+			t.Fatalf("IsEpochStart(%d) = %t; want %t", tc.block, gotStart, tc.start)
+		}
+	}
+}
+
+func TestKoreonEpochScheduleFailsClosedForInvalidInput(t *testing.T) {
+	if _, err := (KoreonEpochSchedule{GenesisBlock: 10, EpochLength: 0}).EpochAt(10); !errors.Is(err, errKoreonEpochSchedule) {
+		t.Fatalf("expected zero epoch length rejection, got %v", err)
+	}
+	if _, err := (KoreonEpochSchedule{GenesisBlock: 10, EpochLength: 5}).EpochAt(9); !errors.Is(err, errKoreonEpochSchedule) {
+		t.Fatalf("expected pre-genesis parent rejection, got %v", err)
+	}
+	if (KoreonEpochSchedule{GenesisBlock: 10, EpochLength: 0}).IsEpochStart(10) {
+		t.Fatal("zero-length schedule cannot identify an epoch boundary")
+	}
+}
+
+func TestKoreonEpochScheduleDoesNotOverflowAtUint64Boundary(t *testing.T) {
+	schedule := KoreonEpochSchedule{GenesisBlock: math.MaxUint64 - 3, EpochLength: 2}
+	got, err := schedule.EpochAt(math.MaxUint64)
+	if err != nil || got != 1 {
+		t.Fatalf("EpochAt(MaxUint64) = %d, %v; want 1, nil", got, err)
+	}
+	if !schedule.IsEpochStart(math.MaxUint64-1) {
+		t.Fatal("expected MaxUint64-1 to be epoch 1 start")
+	}
+}
