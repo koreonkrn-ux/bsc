@@ -10,11 +10,11 @@ import (
 )
 
 var (
-	errKoreonElectionInvalidConfig = errors.New("invalid koreon election configuration")
-	errKoreonElectionInvalidCandidate = errors.New("invalid koreon validator candidate")
-	errKoreonElectionDuplicateSigner = errors.New("duplicate koreon validator signer")
-	errKoreonElectionDuplicateOperator = errors.New("duplicate koreon validator operator")
-	errKoreonElectionDuplicateVoteKey = errors.New("duplicate koreon validator BLS key")
+	errKoreonElectionInvalidConfig         = errors.New("invalid koreon election configuration")
+	errKoreonElectionInvalidCandidate      = errors.New("invalid koreon validator candidate")
+	errKoreonElectionDuplicateSigner       = errors.New("duplicate koreon validator signer")
+	errKoreonElectionDuplicateOperator     = errors.New("duplicate koreon validator operator")
+	errKoreonElectionDuplicateVoteKey      = errors.New("duplicate koreon validator BLS key")
 	errKoreonElectionInsufficientCandidates = errors.New("insufficient eligible koreon validator candidates")
 )
 
@@ -35,10 +35,10 @@ type KoreonElectionCandidate struct {
 // KoreonElectionConfig contains protocol parameters. No economic defaults are
 // supplied: callers must pass the parameters selected by the chain profile.
 type KoreonElectionConfig struct {
-	ActiveCount       int
-	StandbyCount      int
-	MinimumSelfBond   *big.Int
-	MinimumTotalBond  *big.Int
+	ActiveCount      int
+	StandbyCount     int
+	MinimumSelfBond  *big.Int
+	MinimumTotalBond *big.Int
 }
 
 // KoreonElectionResult is ordered by stake descending, then signer ascending.
@@ -60,12 +60,8 @@ func cloneElectionCandidate(candidate KoreonElectionCandidate) KoreonElectionCan
 
 func electionBond(candidate KoreonElectionCandidate) *big.Int {
 	total := new(big.Int)
-	if candidate.SelfBond != nil {
-		total.Add(total, candidate.SelfBond)
-	}
-	if candidate.DelegatedBond != nil {
-		total.Add(total, candidate.DelegatedBond)
-	}
+	total.Add(total, candidate.SelfBond)
+	total.Add(total, candidate.DelegatedBond)
 	return total
 }
 
@@ -80,6 +76,12 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		config.MinimumSelfBond.Sign() < 0 || config.MinimumTotalBond.Sign() < 0 {
 		return KoreonElectionResult{}, errKoreonElectionInvalidConfig
 	}
+	// Bound counts before addition/allocation to avoid integer overflow and
+	// allocations larger than the supplied canonical candidate population.
+	if config.ActiveCount > len(candidates) ||
+		config.StandbyCount > len(candidates)-config.ActiveCount {
+		return KoreonElectionResult{}, errKoreonElectionInsufficientCandidates
+	}
 
 	seenOperators := make(map[common.Address]struct{}, len(candidates))
 	seenSigners := make(map[common.Address]struct{}, len(candidates))
@@ -90,17 +92,26 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		if candidate.Operator == (common.Address{}) || candidate.Signer == (common.Address{}) ||
 			len(candidate.VotePubkey) != 48 || candidate.SelfBond == nil ||
 			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
-			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 || candidate.DelegatedBond.BitLen() > 256 {
+			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
+			candidate.DelegatedBond.BitLen() > 256 {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
 		}
+
 		var voteKey [48]byte
 		copy(voteKey[:], candidate.VotePubkey)
+		if voteKey == ([48]byte{}) {
+			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
+		}
+		if _, exists := seenOperators[candidate.Operator]; exists {
+			return KoreonElectionResult{}, errKoreonElectionDuplicateOperator
+		}
 		if _, exists := seenSigners[candidate.Signer]; exists {
 			return KoreonElectionResult{}, errKoreonElectionDuplicateSigner
 		}
 		if _, exists := seenVoteKeys[voteKey]; exists {
 			return KoreonElectionResult{}, errKoreonElectionDuplicateVoteKey
 		}
+		seenOperators[candidate.Operator] = struct{}{}
 		seenSigners[candidate.Signer] = struct{}{}
 		seenVoteKeys[voteKey] = struct{}{}
 
