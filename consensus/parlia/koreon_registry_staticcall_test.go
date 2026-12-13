@@ -62,21 +62,26 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 		Number: big.NewInt(42), Difficulty: big.NewInt(1),
 		Root: common.HexToHash("0x1234"), ParentHash: common.HexToHash("0xabcd"),
 	}
+	target := common.HexToAddress("0x1001")
+	pinnedHash := common.HexToHash("0x1234")
 	view := &koreonParentStateView{
 		parentHash: parent.Hash(),
 		parentNumber: 42,
 		stateRoot: parent.Root,
 		state: &fakeKoreonReadOnlyState{code: []byte{0x00}, codeHash: pinnedHash},
 	}
-	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
-	target := common.HexToAddress("0x1001")
+	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{KoreonConsensus: &params.KoreonConsensusConfig{
+		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: pinnedHash,
+	}}}
 	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
 		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
 		SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
-		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
+		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: pinnedHash,
 		RegistrySnapshotGasLimit: 3_000_000,
 	})
-	if budgetErr != nil { t.Fatal(budgetErr) }
+	if budgetErr != nil {
+		t.Fatal(budgetErr)
+	}
 	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, budget, target, nil); err != errKoreonStaticCallState {
 		t.Fatalf("expected StateDB type rejection, got %v", err)
 	}
