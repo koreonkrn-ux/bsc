@@ -40,8 +40,11 @@ func TestKoreonRegistryStaticCallRejectsMismatchedParentView(t *testing.T) {
 		stateRoot: parent.Root,
 		state: &fakeKoreonReadOnlyState{},
 	}
-	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
 	target := common.HexToAddress("0x1001")
+	pinnedHash := common.HexToHash("0x1234")
+	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{KoreonConsensus: &params.KoreonConsensusConfig{
+		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: pinnedHash,
+	}}}
 	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
 		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
 		SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
@@ -63,7 +66,7 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 		parentHash: parent.Hash(),
 		parentNumber: 42,
 		stateRoot: parent.Root,
-		state: &fakeKoreonReadOnlyState{code: []byte{0x00}, codeHash: common.HexToHash("0x1234")},
+		state: &fakeKoreonReadOnlyState{code: []byte{0x00}, codeHash: pinnedHash},
 	}
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
 	target := common.HexToAddress("0x1001")
