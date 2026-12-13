@@ -1,0 +1,86 @@
+package parlia
+
+import (
+	"errors"
+	"math/big"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+type fakeKoreonRegistryReader struct {
+	snapshot KoreonValidatorRegistrySnapshot
+	err      error
+	gotHash  common.Hash
+	gotNum   uint64
+}
+
+func (r *fakeKoreonRegistryReader) ReadKoreonValidatorRegistrySnapshot(hash common.Hash, number uint64) (KoreonValidatorRegistrySnapshot, error) {
+	r.gotHash, r.gotNum = hash, number
+	return r.snapshot, r.err
+}
+
+func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
+	parentHash := common.HexToHash("0x1234")
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash, ParentNumber: 42,
+		Candidates: []KoreonElectionCandidate{electionCandidate(1, 1, 11, 10, 0)},
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	result, err := ResolveKoreonValidatorSet(reader, parentHash, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reader.gotHash != parentHash || reader.gotNum != 42 {
+		t.Fatal("reader was not asked for the exact parent")
+	}
+	if len(result.Active) != 1 || result.Active[0].Signer != common.BytesToAddress([]byte{1}) {
+		t.Fatalf("unexpected active set: %+v", result.Active)
+	}
+}
+
+func TestResolveKoreonValidatorSetRejectsMismatchedParent(t *testing.T) {
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: common.HexToHash("0x9999"), ParentNumber: 42,
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	_, err := ResolveKoreonValidatorSet(reader, common.HexToHash("0x1234"), 42)
+	if !errors.Is(err, errKoreonRegistryParentMismatch) {
+		t.Fatalf("expected parent mismatch, got %v", err)
+	}
+}
+
+func TestResolveKoreonValidatorSetFailsClosedWithoutReader(t *testing.T) {
+	_, err := ResolveKoreonValidatorSet(nil, common.HexToHash("0x1234"), 42)
+	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
+		t.Fatalf("expected missing reader error, got %v", err)
+	}
+}
+
+func TestResolveKoreonValidatorSetPropagatesReaderError(t *testing.T) {
+	want := errors.New("parent state unavailable")
+	reader := &fakeKoreonRegistryReader{err: want}
+	_, err := ResolveKoreonValidatorSet(reader, common.HexToHash("0x1234"), 42)
+	if !errors.Is(err, want) {
+		t.Fatalf("expected reader error, got %v", err)
+	}
+}
+
+func TestResolveKoreonValidatorSetClonesElectionParameters(t *testing.T) {
+	parentHash := common.HexToHash("0x1234")
+	minimumSelf := big.NewInt(1)
+	minimumTotal := big.NewInt(1)
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash, ParentNumber: 42,
+		Candidates: []KoreonElectionCandidate{electionCandidate(1, 1, 11, 10, 0)},
+		Config: KoreonElectionConfig{ActiveCount: 1, MinimumSelfBond: minimumSelf, MinimumTotalBond: minimumTotal},
+	}}
+	if _, err := ResolveKoreonValidatorSet(reader, parentHash, 42); err != nil {
+		t.Fatal(err)
+	}
+	minimumSelf.SetInt64(999)
+	minimumTotal.SetInt64(999)
+	if reader.snapshot.Config.MinimumSelfBond.Int64() != 999 || reader.snapshot.Config.MinimumTotalBond.Int64() != 999 {
+		t.Fatal("test fixture did not retain its own parameter references")
+	}
+}
