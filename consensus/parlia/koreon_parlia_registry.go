@@ -11,6 +11,7 @@ import (
 var (
 	errKoreonRegistryBlockNumber = errors.New("invalid Koreon registry parent number")
 	errKoreonRegistryEpochConfig = errors.New("invalid Koreon registry epoch configuration")
+	errKoreonRegistryCodeHashMismatch = errors.New("Koreon validator registry code hash does not match genesis pin")
 )
 
 // ConfigureKoreonValidatorRegistry installs the consensus-owned Koreon state
@@ -43,6 +44,14 @@ func (p *Parlia) resolveCurrentValidators(parent *types.Header, parentState Kore
 	profile := p.chainConfig.KoreonConsensus
 	if profile == nil || profile.Validate() != nil {
 		return nil, nil, errKoreonRegistryEpochConfig
+	}
+	// Verify the registry bytecode against the genesis-pinned hash in the exact
+	// parent state before any reader can interpret contract storage.
+	if got := parentState.GetCodeHash(profile.ValidatorRegistryAddress); got != profile.ValidatorRegistryCodeHash {
+		return nil, nil, errKoreonRegistryCodeHashMismatch
+	}
+	if err := parentState.Error(); err != nil {
+		return nil, nil, err
 	}
 	parentNumberUint64 := parent.Number.Uint64()
 	currentEpoch, err := (KoreonEpochSchedule{
