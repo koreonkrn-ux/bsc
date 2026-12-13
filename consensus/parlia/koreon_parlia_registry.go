@@ -24,18 +24,22 @@ func (p *Parlia) ConfigureKoreonValidatorRegistry(reader KoreonValidatorRegistry
 // resolveCurrentValidators is shared by epoch proposal and epoch verification.
 // BNB retains the original contract-backed path; Koreon uses only its exact
 // parent-state registry snapshot and mandatory BLS PoP admission.
-func (p *Parlia) resolveCurrentValidators(parentHash common.Hash, parentNumber *big.Int) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
+func (p *Parlia) resolveCurrentValidators(chain consensus.ChainHeaderReader, parent *types.Header) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
 	if !p.chainConfig.IsKoreon() {
 		return p.getCurrentValidators(parentHash, parentNumber)
 	}
-	if parentNumber == nil || parentNumber.Sign() < 0 || !parentNumber.IsUint64() {
+	if parent == nil || parent.Number == nil || parent.Number.Sign() < 0 || !parent.Number.IsUint64() {
 		return nil, nil, errKoreonRegistryBlockNumber
+	}
+	parentState, err := openKoreonParentStateView(chain, parent)
+	if err != nil {
+		return nil, nil, err
 	}
 	profile := p.chainConfig.KoreonConsensus
 	if profile == nil || profile.Validate() != nil {
 		return nil, nil, errKoreonRegistryEpochConfig
 	}
-	parentNumberUint64 := parentNumber.Uint64()
+	parentNumberUint64 := parent.Number.Uint64()
 	currentEpoch, err := (KoreonEpochSchedule{
 		GenesisBlock: profile.GenesisBlock,
 		EpochLength:  profile.EpochLength,
@@ -46,8 +50,7 @@ func (p *Parlia) resolveCurrentValidators(parentHash common.Hash, parentNumber *
 	result, err := ResolveKoreonValidatorSet(
 		p.koreonRegistryReader,
 		p.koreonPOPVerifier,
-		parentHash,
-		parentNumberUint64,
+		parentState,
 		currentEpoch,
 	)
 	if err != nil {
