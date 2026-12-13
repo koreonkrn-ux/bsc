@@ -15,6 +15,8 @@ on:
       - "consensus/parlia/parlia.go"
       - "consensus/parlia/koreon_election.go"
       - "consensus/parlia/koreon_election_test.go"
+      - "consensus/parlia/koreon_admission.go"
+      - "consensus/parlia/koreon_admission_test.go"
       - "consensus/parlia/koreon_registry_adapter.go"
       - "consensus/parlia/koreon_registry_adapter_test.go"
       - "consensus/parlia/koreon_parent_state.go"
@@ -78,6 +80,8 @@ jobs:
         run: go test ./core/systemcontracts -run "TestKoreonSkipsInheritedSystemContractUpgrades" -count=1
       - name: Test deterministic Koreon validator election
         run: go test ./consensus/parlia -run "^TestElectKoreonValidators" -count=1
+      - name: Test Koreon candidate proof-of-possession admission boundary
+        run: go test ./consensus/parlia -run "^TestVerifyKoreonCandidateAdmissions" -count=1
       - name: Test Koreon parent-state validator registry adapter
         run: go test ./consensus/parlia -run "^TestResolveKoreonValidatorSet" -count=1
       - name: Test Koreon read-only exact-parent state view
