@@ -70,6 +70,8 @@ func TestParliaReadsKoreonConsensusProfileWithoutBNBDefaults(t *testing.T) {
 		KoreonConsensus: &params.KoreonConsensusConfig{
 			GenesisBlock: 7, EpochLength: 123, BlockIntervalMillis: 875,
 			TurnLength: 2, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+			ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
+			ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 		},
 	}
 	engine := &Parlia{chainConfig: config}
@@ -94,6 +96,8 @@ func TestIsEpochStartForConfigUsesKoreonGenesisAnchor(t *testing.T) {
 		KoreonConsensus: &params.KoreonConsensusConfig{
 			GenesisBlock: 100, EpochLength: 10, BlockIntervalMillis: 1000,
 			TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+			ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
+			ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 		},
 	}
 	for _, tc := range []struct {
@@ -124,6 +128,7 @@ func TestKoreonValidatorSetActivationUsesGenesisAnchorAndOffset(t *testing.T) {
 func TestKoreonSnapshotProfileValidationFailsClosed(t *testing.T) {
 	chain := &params.ChainConfig{Koreon:true,Parlia:&params.ParliaConfig{},KoreonConsensus:&params.KoreonConsensusConfig{
 		GenesisBlock:100,EpochLength:10,BlockIntervalMillis:1000,TurnLength:2,SnapshotVersion:3,ValidatorSetActivationOffset:4,
+		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"), ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 	}}
 	snap := &Snapshot{EpochLength:10,BlockInterval:1000,TurnLength:2,KoreonSnapshotVersion:3,KoreonGenesisBlock:100,KoreonActivationOffset:4}
 	if err:=validateSnapshotProfile(snap,chain); err!=nil { t.Fatalf("valid snapshot rejected: %v",err) }
@@ -154,6 +159,7 @@ func TestKoreonSnapshotNextValidatorChangeUsesActivationOffset(t *testing.T) {
 func TestKoreonSnapshotInitializationUsesConsensusProfile(t *testing.T) {
 	chain := &params.ChainConfig{Koreon:true,Parlia:&params.ParliaConfig{},KoreonConsensus:&params.KoreonConsensusConfig{
 		GenesisBlock:0,EpochLength:64,BlockIntervalMillis:875,TurnLength:2,SnapshotVersion:7,ValidatorSetActivationOffset:5,
+		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"), ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 	}}
 	snap:=newSnapshot(nil,nil,0,common.Hash{},[]common.Address{common.HexToAddress("0x0000000000000000000000000000000000000001")},nil,nil,chain)
 	if snap.EpochLength!=64 || snap.BlockInterval!=875 || snap.TurnLength!=2 || snap.KoreonSnapshotVersion!=7 || snap.KoreonGenesisBlock!=0 || snap.KoreonActivationOffset!=5 {
@@ -194,6 +200,7 @@ func TestKoreonSnapshotPersistenceRoundTripPreservesConsensusAndRecentState(t *t
 	chain := &params.ChainConfig{Koreon: true, Parlia: &params.ParliaConfig{}, KoreonConsensus: &params.KoreonConsensusConfig{
 		GenesisBlock: 100, EpochLength: 10, BlockIntervalMillis: 875, TurnLength: 2,
 		SnapshotVersion: 3, ValidatorSetActivationOffset: 4,
+		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"), ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 	}}
 	validator := common.HexToAddress("0x0000000000000000000000000000000000000001")
 	snap := newSnapshot(nil, nil, 117, common.HexToHash("0x1234"), []common.Address{validator}, nil, nil, chain)
@@ -249,6 +256,8 @@ func TestKoreonSignedBlockActivatesNewValidatorSetForNextBlock(t *testing.T) {
 		KoreonConsensus: &params.KoreonConsensusConfig{
 			GenesisBlock: 0, EpochLength: 2, BlockIntervalMillis: 1000,
 			TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 1,
+			ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
+			ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 		},
 	}
 	parent := &types.Header{Number: big.NewInt(0), GasLimit: 30_000_000, Time: 1}
