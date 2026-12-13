@@ -27,3 +27,19 @@ func (s KoreonEpochSchedule) IsEpochStart(block uint64) bool {
 	return s.EpochLength != 0 && block >= s.GenesisBlock &&
 		(block-s.GenesisBlock)%s.EpochLength == 0
 }
+
+// isEpochStartForConfig applies the Koreon genesis anchor when the chain profile
+// selects Koreon. Other Parlia networks retain the upstream modulo rule.
+func isEpochStartForConfig(block uint64, chainConfig *params.ChainConfig, epochLength uint64) bool {
+	if chainConfig != nil && chainConfig.IsKoreon() {
+		if chainConfig.KoreonConsensus == nil || chainConfig.KoreonConsensus.Validate() != nil {
+			return false
+		}
+		schedule := KoreonEpochSchedule{
+			GenesisBlock: chainConfig.KoreonConsensus.GenesisBlock,
+			EpochLength:  chainConfig.KoreonConsensus.EpochLength,
+		}
+		return schedule.IsEpochStart(block)
+	}
+	return epochLength != 0 && block%epochLength == 0
+}
