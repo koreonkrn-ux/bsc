@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
@@ -49,6 +48,3 @@ func KoreonGenesisSupplyWei() *big.Int {
 	return new(big.Int).Set(koreonNativeSupply)
 }
 
-// KoreonGenesisSupplyAddress is reserved for deterministic test fixtures only;
-// production reserve addresses must be confirmed in the genesis specification.
-var KoreonGenesisSupplyAddress = common.Address{}
