@@ -82,6 +82,7 @@ func TestKoreonValidatorKeyUniquenessPrototype(t *testing.T) {
 	if koreonTestHasUniquePublicKeys([][]byte{first, make([]byte, 47)}) {
 		t.Fatal("invalid-length public key was accepted by uniqueness prototype")
 	}
+}
 
 // This adversarial fixture demonstrates the rogue-public-key failure mode of
 // same-message FastAggregateVerify when a verifier skips proof-of-possession.
@@ -128,6 +129,4 @@ func TestKoreonRogueKeyAttackRequiresProofOfPossession(t *testing.T) {
 	if err := VerifyKoreonProofOfPossession(roguePK.Compress(), attackerPoP); err == nil {
 		t.Fatal("attacker's PoP was incorrectly accepted for the rogue public key")
 	}
-}
-
 }
