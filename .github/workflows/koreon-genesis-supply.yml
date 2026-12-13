@@ -18,6 +18,10 @@ on:
       - "consensus/parlia/koreon_election.go"
       - "consensus/parlia/koreon_election_test.go"
       - "consensus/parlia/koreon_election_exit_before_activation_test.go"
+      - "consensus/parlia/koreon_registry_v1_abi.go"
+      - "consensus/parlia/koreon_registry_v1_commitment.go"
+      - "consensus/parlia/koreon_registry_v1_reader.go"
+      - "consensus/parlia/koreon_registry_v1_reader_test.go"
       - "consensus/parlia/koreon_registry_staticcall.go"
       - "consensus/parlia/koreon_registry_staticcall_test.go"
       - "consensus/parlia/koreon_registry_staticcall_evm_test.go"
@@ -25,6 +29,10 @@ on:
       - "consensus/parlia/koreon_registry_gas_budget_test.go"
       - "consensus/parlia/koreon_admission.go"
       - "consensus/parlia/koreon_admission_test.go"
+      - "consensus/parlia/koreon_registry_v1_abi.go"
+      - "consensus/parlia/koreon_registry_v1_commitment.go"
+      - "consensus/parlia/koreon_registry_v1_reader.go"
+      - "consensus/parlia/koreon_registry_v1_reader_test.go"
       - "consensus/parlia/koreon_registry_adapter.go"
       - "consensus/parlia/koreon_registry_adapter_test.go"
       - "consensus/parlia/koreon_parlia_registry.go"
@@ -130,6 +138,8 @@ jobs:
         run: go test ./consensus/parlia -run "^TestKoreonRegistrySnapshotGasBudget" -count=1
       - name: Test Koreon registry STATICCALL guards
         run: go test ./consensus/parlia -run "^TestKoreonRegistryStaticCall" -count=1
+      - name: Test Koreon registry V1 reader and commitment codec
+        run: go test ./consensus/parlia -run "^TestKoreonRegistryV1SnapshotCommitment" -count=1
       # blst_disabled is a repository-wide Go build tag and currently
       # selects an incompatible path in the pinned prysm dependency. The
       # fallback adapter remains fail-closed; do not apply this tag globally.
