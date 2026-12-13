@@ -155,9 +155,13 @@ func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T)
             MinimumTotalBond: big.NewInt(1),
         },
     }}
-    _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, parentHash, 42)
+    verifier := &koreonRegistryPOPVerifier{}
+    _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42)
     if !errors.Is(err, errKoreonElectionCandidateLimitExceeded) {
         t.Fatalf("expected candidate population limit error, got %v", err)
+    }
+    if verifier.calls != 0 {
+        t.Fatalf("candidate cap must be enforced before BLS work, got %d verifier calls", verifier.calls)
     }
 }
 
