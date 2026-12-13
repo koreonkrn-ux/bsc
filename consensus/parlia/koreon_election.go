@@ -13,6 +13,7 @@ var (
 	errKoreonElectionInvalidConfig = errors.New("invalid koreon election configuration")
 	errKoreonElectionInvalidCandidate = errors.New("invalid koreon validator candidate")
 	errKoreonElectionDuplicateSigner = errors.New("duplicate koreon validator signer")
+	errKoreonElectionDuplicateOperator = errors.New("duplicate koreon validator operator")
 	errKoreonElectionDuplicateVoteKey = errors.New("duplicate koreon validator BLS key")
 	errKoreonElectionInsufficientCandidates = errors.New("insufficient eligible koreon validator candidates")
 )
@@ -80,6 +81,7 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		return KoreonElectionResult{}, errKoreonElectionInvalidConfig
 	}
 
+	seenOperators := make(map[common.Address]struct{}, len(candidates))
 	seenSigners := make(map[common.Address]struct{}, len(candidates))
 	seenVoteKeys := make(map[[48]byte]struct{}, len(candidates))
 	eligible := make([]KoreonElectionCandidate, 0, len(candidates))
@@ -88,7 +90,7 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		if candidate.Operator == (common.Address{}) || candidate.Signer == (common.Address{}) ||
 			len(candidate.VotePubkey) != 48 || candidate.SelfBond == nil ||
 			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
-			candidate.DelegatedBond.Sign() < 0 {
+			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 || candidate.DelegatedBond.BitLen() > 256 {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
 		}
 		var voteKey [48]byte
