@@ -14,6 +14,8 @@ func koreonRegistryTestConfig() *params.KoreonConsensusConfig {
 	return &params.KoreonConsensusConfig{
 		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000,
 		TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
+		ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 	}
 }
 
