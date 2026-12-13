@@ -21,6 +21,8 @@ on:
       - "consensus/parlia/koreon_registry_adapter_test.go"
       - "consensus/parlia/koreon_parlia_registry.go"
       - "consensus/parlia/koreon_parlia_registry_test.go"
+      - "consensus/parlia/koreon_pop_verifier_blst.go"
+      - "consensus/parlia/koreon_pop_verifier_unavailable.go"
       - "consensus/parlia/koreon_parent_state.go"
       - "consensus/parlia/koreon_parent_state_test.go"
       - "consensus/parlia/koreon_epoch_encoding.go"
