@@ -815,6 +815,8 @@ type KoreonConsensusConfig struct {
 	TurnLength                   uint64 `json:"turnLength"`
 	SnapshotVersion              uint32 `json:"snapshotVersion"`
 	ValidatorSetActivationOffset uint64 `json:"validatorSetActivationOffset"`
+	ValidatorRegistryAddress common.Address `json:"validatorRegistryAddress"`
+	ValidatorRegistryCodeHash common.Hash `json:"validatorRegistryCodeHash"`
 }
 
 // Validate rejects incomplete or internally inconsistent Koreon consensus
@@ -838,6 +840,12 @@ func (c *KoreonConsensusConfig) Validate() error {
 	}
 	if c.ValidatorSetActivationOffset >= c.EpochLength {
 		return errors.New("Koreon validator activation offset must be smaller than epoch length")
+	}
+	if c.ValidatorRegistryAddress == (common.Address{}) {
+		return errors.New("Koreon validator registry address must be pinned in genesis")
+	}
+	if c.ValidatorRegistryCodeHash == (common.Hash{}) {
+		return errors.New("Koreon validator registry code hash must be pinned in genesis")
 	}
 	if c.ValidatorSetActivationOffset > math.MaxUint64-c.GenesisBlock {
 		return errors.New("Koreon genesis plus validator activation offset overflows uint64")
@@ -873,7 +881,9 @@ func koreonConsensusConfigEqual(a, b *KoreonConsensusConfig) bool {
 		a.BlockIntervalMillis == b.BlockIntervalMillis &&
 		a.TurnLength == b.TurnLength &&
 		a.SnapshotVersion == b.SnapshotVersion &&
-		a.ValidatorSetActivationOffset == b.ValidatorSetActivationOffset
+		a.ValidatorSetActivationOffset == b.ValidatorSetActivationOffset &&
+		a.ValidatorRegistryAddress == b.ValidatorRegistryAddress &&
+		a.ValidatorRegistryCodeHash == b.ValidatorRegistryCodeHash
 }
 
 type ParliaConfig struct {
