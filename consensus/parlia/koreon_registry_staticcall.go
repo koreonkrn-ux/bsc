@@ -50,6 +50,7 @@ func executeKoreonRegistryStaticCall(
 	profile := chain.Config().KoreonConsensus
 	if profile == nil || profile.ValidatorRegistryAddress == (common.Address{}) ||
 		profile.ValidatorRegistryCodeHash == (common.Hash{}) ||
+		!budget.matchesProfileLimit(profile.RegistrySnapshotGasLimit) ||
 		target != profile.ValidatorRegistryAddress ||
 		parentView.GetCodeHash(target) != profile.ValidatorRegistryCodeHash {
 		return nil, errKoreonStaticCallCodeHash
