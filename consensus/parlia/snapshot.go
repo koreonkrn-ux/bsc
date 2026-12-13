@@ -437,7 +437,8 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 				log.Debug("Koreon validator set activated", "block", number, "validators", len(newVals), "offset", profile.ValidatorSetActivationOffset)
 			}
 		} else {
-		if number > 0 && number%epochLength == snap.minerHistoryCheckLen() {
+			epochLength := snap.EpochLength
+			if number > 0 && number%epochLength == snap.minerHistoryCheckLen() {
 			epochKey := math.MaxUint64 - header.Number.Uint64()/epochLength // impossible used as a block number
 			if chainConfig.IsBohr(header.Number, header.Time) {
 				// after switching the validator set, snap.Validators may become larger,
