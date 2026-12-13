@@ -47,6 +47,7 @@ on:
       - "params/config.go"
       - "core/state_transition.go"
       - "consensus/parlia/parlia.go"
+      - "consensus/parlia/snapshot.go"
       - "consensus/parlia/koreon_election.go"
       - "consensus/parlia/koreon_election_test.go"
       - "consensus/parlia/koreon_registry_adapter.go"
