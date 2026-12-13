@@ -42,18 +42,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-
       - name: Run isolated BLS ownership-proof prototype tests
         run: |
           go test -v ./crypto/bls/blst -run '^TestKoreon' -count=1
           go test -race ./crypto/bls/blst -run '^TestKoreon' -count=1
-          go test ./crypto/bls/blst -run '^
- -fuzz '^FuzzVerifyKoreonProofOfPossession
- -fuzztime=10s
+          go test ./crypto/bls/blst -run '^$' -fuzz '^FuzzVerifyKoreonProofOfPossession$' -fuzztime=10s
           go test ./core/vm -run '^TestKoreonBLSPrecompile' -count=1
