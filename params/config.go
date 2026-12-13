@@ -839,6 +839,9 @@ func (c *KoreonConsensusConfig) Validate() error {
 	if c.ValidatorSetActivationOffset >= c.EpochLength {
 		return errors.New("Koreon validator activation offset must be smaller than epoch length")
 	}
+	if c.ValidatorSetActivationOffset > math.MaxUint64-c.GenesisBlock {
+		return errors.New("Koreon genesis plus validator activation offset overflows uint64")
+	}
 	return nil
 }
 
