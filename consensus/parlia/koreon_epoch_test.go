@@ -1,6 +1,7 @@
 package parlia
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -180,5 +181,50 @@ func TestKoreonValidatorPayloadCheckpointUsesActivationOffset(t *testing.T) {
 	bnb:=&params.ChainConfig{}
 	for _,tc:=range []struct{block uint64;want bool}{{0,true},{100,true},{103,false},{110,true}} {
 		if got:=isValidatorSetCheckpointForConfig(tc.block,bnb,10);got!=tc.want { t.Fatalf("BNB checkpoint(%d)=%t want %t",tc.block,got,tc.want) }
+	}
+}
+
+
+func TestKoreonSnapshotPersistenceRoundTripPreservesConsensusAndRecentState(t *testing.T) {
+	chain := &params.ChainConfig{Koreon: true, Parlia: &params.ParliaConfig{}, KoreonConsensus: &params.KoreonConsensusConfig{
+		GenesisBlock: 100, EpochLength: 10, BlockIntervalMillis: 875, TurnLength: 2,
+		SnapshotVersion: 3, ValidatorSetActivationOffset: 4,
+	}}
+	validator := common.HexToAddress("0x0000000000000000000000000000000000000001")
+	snap := newSnapshot(nil, nil, 117, common.HexToHash("0x1234"), []common.Address{validator}, nil, nil, chain)
+	snap.Recents[115] = validator
+	snap.Recents[116] = common.HexToAddress("0x0000000000000000000000000000000000000002")
+	snap.RecentForkHashes[116] = "aabbcc"
+	snap.Attestation = &types.VoteData{SourceNumber: 110, SourceHash: common.HexToHash("0x1111"), TargetNumber: 116, TargetHash: common.HexToHash("0x2222")}
+
+	encoded, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("marshal snapshot: %v", err)
+	}
+	var restored Snapshot
+	if err := json.Unmarshal(encoded, &restored); err != nil {
+		t.Fatalf("unmarshal snapshot: %v", err)
+	}
+	if err := validateSnapshotProfile(&restored, chain); err != nil {
+		t.Fatalf("persisted snapshot rejected by matching Koreon profile: %v", err)
+	}
+	if restored.Number != snap.Number || restored.Hash != snap.Hash {
+		t.Fatalf("snapshot identity changed: number/hash=%d/%s want %d/%s", restored.Number, restored.Hash, snap.Number, snap.Hash)
+	}
+	if restored.Recents[115] != validator || restored.Recents[116] == (common.Address{}) {
+		t.Fatalf("recent signer history not preserved: %#v", restored.Recents)
+	}
+	if restored.RecentForkHashes[116] != "aabbcc" {
+		t.Fatalf("recent fork hashes not preserved: %#v", restored.RecentForkHashes)
+	}
+	if restored.Attestation == nil || restored.Attestation.SourceNumber != 110 || restored.Attestation.TargetNumber != 116 {
+		t.Fatalf("attestation not preserved: %+v", restored.Attestation)
+	}
+	otherProfile := *chain.KoreonConsensus
+	otherProfile.ValidatorSetActivationOffset = 5
+	otherChain := *chain
+	otherChain.KoreonConsensus = &otherProfile
+	if err := validateSnapshotProfile(&restored, &otherChain); err == nil {
+		t.Fatal("snapshot from a different activation schedule was accepted after restart")
 	}
 }
