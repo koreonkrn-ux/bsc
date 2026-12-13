@@ -1,6 +1,6 @@
 # Koreon Registry Aggregate Gas Budget — Gate 62
 
-Status: PARTIAL IMPLEMENTATION / NOT CI-VERIFIED / NOT READER-WIRED
+Status: PARTIAL IMPLEMENTATION / CI #166 PASSED / NOT READER-WIRED
 
 ## Purpose
 
@@ -93,3 +93,27 @@ The following code pieces are now present on `koreon-dev`:
 - Unit tests cover actual regular-gas charging, last-call capping, exhaustion, invalid returned gas, unexpected state gas, and invalid profiles.
 
 This is still not a complete registry snapshot reader: no production caller yet creates one budget and shares it across the schema, policy, count, candidate, and commitment queries. The current tests are unit-level accounting and STATICCALL guard tests; real StateDB/EVM execution tests and CI confirmation remain required. A full Parlia package test has also been added to the CI workflow. No benchmark against deployed V1 registry bytecode has been recorded, so the fixture value is not a testnet or mainnet parameter.
+
+
+## CI verification update (2026-12-13)
+
+GitHub Actions workflow run #166 (run ID `49169610127`) completed successfully on the `koreon-dev` branch. The job completed all 25 substantive checks, including:
+- Koreon consensus configuration validation and compatibility;
+- candidate proof-of-possession admission boundary;
+- parent-state registry adapter and Parlia resolver integration;
+- exact-parent read-only state view and epoch schedule boundaries;
+- aggregate registry gas budget unit tests;
+- STATICCALL guard tests;
+- compilation of `params`, `consensus/parlia`, and `core`;
+- the complete `go test ./consensus/parlia -count=1` package suite.
+
+This confirms the committed code compiles and the listed CI tests pass. It does **not** prove real StateDB/EVM execution behavior, deployed registry bytecode gas consumption, or production reader integration.
+
+## Remaining blockers before reader wiring
+
+1. Add real StateDB/EVM tests using an isolated parent state and executable bytecode. Cover successful read, attempted storage write under STATICCALL, revert, out-of-gas, malformed return data, and unchanged canonical parent state.
+2. Implement the complete V1 snapshot reader with one shared budget across all five query classes and every candidate.
+3. Verify canonical ABI decoding, policy hash, duplicate identities, candidate ordering, and Solidity-compatible snapshot commitment against test vectors.
+4. Benchmark the actual V1 registry bytecode at small, representative, and maximum candidate populations before selecting any testnet gas ceiling.
+
+The aggregate gas budget remains a code-level fixture, not an approved network parameter. No genesis file, chain ID, validator economics, deployment, mainnet activation, or funds movement is authorized by this gate.
