@@ -4,7 +4,6 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/ethereum/go-ethereum/accounts/abi"
 )
 
 func TestKoreonRegistryV1ABICallSelectorsAndArguments(t *testing.T) {
@@ -70,5 +69,3 @@ func TestDecodeKoreonRegistryV1CandidateCount(t *testing.T) {
 	}
 }
 
-// Compile-time check that the codec's ABI package dependency remains explicit.
-var _ abi.ABI
