@@ -32,7 +32,8 @@ type KoreonElectionCandidate struct {
 	DelegatedBond     *big.Int
 	AdmissionVerified bool
 	Jailed            bool
-	Retiring          bool
+	Retiring          bool // Legacy alias for pre-V1 callers; new readers set ExitScheduled.
+	ExitScheduled     bool
 	ActivationEpoch   uint64
 	ExitEpoch         uint64 // zero means no scheduled exit
 }
@@ -108,8 +109,8 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
 			candidate.DelegatedBond.BitLen() > 256 ||
 			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
-			(candidate.Retiring && candidate.ExitEpoch == 0) ||
-			(!candidate.Retiring && candidate.ExitEpoch != 0) {
+			((candidate.Retiring || candidate.ExitScheduled) && candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
+			(candidate.ExitEpoch != 0 && !(candidate.Retiring || candidate.ExitScheduled)) {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
 		}
 
@@ -133,7 +134,7 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 
 		if !candidate.AdmissionVerified || candidate.Jailed ||
 			candidate.ActivationEpoch > config.CurrentEpoch ||
-			(candidate.ExitEpoch != 0 && config.CurrentEpoch >= candidate.ExitEpoch) ||
+			((candidate.Retiring || candidate.ExitScheduled) && config.CurrentEpoch >= candidate.ExitEpoch) ||
 			candidate.SelfBond.Cmp(config.MinimumSelfBond) < 0 ||
 			electionBond(candidate).Cmp(config.MinimumTotalBond) < 0 {
 			continue
