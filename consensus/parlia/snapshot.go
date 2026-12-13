@@ -393,7 +393,6 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 			snap.BlockInterval = lorentzBlockInterval
 		}
 
-		epochLength := snap.EpochLength
 		nextBlockNumber := header.Number.Uint64() + 1
 		if snap.EpochLength == defaultEpochLength &&
 			chainConfig.IsLorentz(header.Number, header.Time) &&
