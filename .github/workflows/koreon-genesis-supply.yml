@@ -100,5 +100,7 @@ jobs:
         run: go test ./consensus/parlia -run "TestKoreonDoesNotReserveGasForBNBSystemTransactions" -count=1
       - name: Compile Parlia package
         run: go test ./consensus/parlia -run "^$" -count=1
+      - name: Compile Parlia package without blst
+        run: go test -tags blst_disabled ./consensus/parlia -run "^$" -count=1
       - name: Compile core package
         run: go test ./core -run "^$" -count=1
