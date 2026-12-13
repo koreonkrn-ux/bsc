@@ -1028,7 +1028,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
+	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1064,7 +1064,7 @@ func (p *Parlia) prepareTurnLength(chain consensus.ChainHeaderReader, header *ty
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) ||
+	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) ||
 		!p.chainConfig.IsBohr(header.Number, header.Time) {
 		return nil
 	}
@@ -1258,7 +1258,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
+	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1303,7 +1303,7 @@ func (p *Parlia) verifyTurnLength(chain consensus.ChainHeaderReader, header *typ
 	if err != nil {
 		return err
 	}
-	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) ||
+	if !isEpochStartForConfig(header.Number.Uint64(), p.chainConfig, epochLength) ||
 		!p.chainConfig.IsBohr(header.Number, header.Time) {
 		return nil
 	}
