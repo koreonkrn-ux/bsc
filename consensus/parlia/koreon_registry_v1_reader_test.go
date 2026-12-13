@@ -119,7 +119,11 @@ func TestKoreonRegistryV1SnapshotCommitmentGoldenVector(t *testing.T) {
 	if got, want := policy.PolicyHash, common.HexToHash("0xc28a8d9b07661f6a2a89578f7d6ace0bea813c9f431ffbe16cded4b1103c3193"); got != want {
 		t.Fatalf("policy hash differs: have %s want %s", got.Hex(), want.Hex())
 	}
-	if got, want := computeKoreonRegistryV1SnapshotCommitment(policy, records), common.HexToHash("0x084cf57cf30d29fc41496ea6c9d6326db3d609ff93bc2a7180ced955e2b0017d"); got != nil {
-		_ = got
+	got, err := computeKoreonRegistryV1SnapshotCommitment(policy, records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := common.HexToHash("0x084cf57cf30d29fc41496ea6c9d6326db3d609ff93bc2a7180ced955e2b0017d"); got != want {
+		t.Fatalf("snapshot commitment differs: have %s want %s", got.Hex(), want.Hex())
 	}
 }
