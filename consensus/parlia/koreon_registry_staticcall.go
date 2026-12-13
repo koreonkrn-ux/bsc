@@ -17,8 +17,9 @@ const koreonRegistryStaticCallGas uint64 = 2_000_000
 var (
 	errKoreonStaticCallContext = errors.New("invalid Koreon registry STATICCALL context")
 	errKoreonStaticCallState   = errors.New("Koreon registry STATICCALL requires an isolated parent state")
-	errKoreonStaticCallCode    = errors.New("Koreon registry has no code at the pinned parent state")
-	errKoreonStaticCallFailed  = errors.New("Koreon registry STATICCALL failed")
+	errKoreonStaticCallCode     = errors.New("Koreon registry has no code at the pinned parent state")
+	errKoreonStaticCallCodeHash = errors.New("Koreon registry code hash does not match the genesis-pinned hash")
+	errKoreonStaticCallFailed   = errors.New("Koreon registry STATICCALL failed")
 )
 
 // executeKoreonRegistryStaticCall runs one bounded, read-only registry query
@@ -42,6 +43,15 @@ func executeKoreonRegistryStaticCall(
 	}
 	if err := parentView.Error(); err != nil {
 		return nil, fmt.Errorf("%w: %v", errKoreonStaticCallState, err)
+	}
+	// The address and runtime code are consensus-critical. Check both against
+	// the genesis-pinned Koreon profile at this exact parent state before EVM use.
+	profile := chain.Config().KoreonConsensus
+	if profile == nil || profile.ValidatorRegistryAddress == (common.Address{}) ||
+		profile.ValidatorRegistryCodeHash == (common.Hash{}) ||
+		target != profile.ValidatorRegistryAddress ||
+		parentView.GetCodeHash(target) != profile.ValidatorRegistryCodeHash {
+		return nil, errKoreonStaticCallCodeHash
 	}
 
 	// Only the concrete view created by openKoreonParentStateView can expose
