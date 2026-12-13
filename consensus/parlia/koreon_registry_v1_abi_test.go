@@ -69,3 +69,64 @@ func TestDecodeKoreonRegistryV1CandidateCount(t *testing.T) {
 	}
 }
 
+
+
+func TestDecodeKoreonRegistryV1ConsensusParameters(t *testing.T) {
+	parsed, err := parseKoreonRegistryV1ABI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := koreonRegistryV1ConsensusParameters{
+		MinimumSelfBond: big.NewInt(10),
+		MinimumTotalEligibleBond: big.NewInt(20),
+		MaximumCandidates: big.NewInt(256),
+		ActiveValidatorLimit: 21,
+		StandbyValidatorLimit: 10,
+		PolicyHash: [32]byte{1, 2, 3},
+	}
+	output, err := parsed.Methods["consensusParameters"].Outputs.Pack(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeKoreonRegistryV1ConsensusParameters(output)
+	if err != nil || got.MinimumSelfBond.Cmp(want.MinimumSelfBond) != 0 ||
+		got.MinimumTotalEligibleBond.Cmp(want.MinimumTotalEligibleBond) != 0 ||
+		got.MaximumCandidates.Cmp(want.MaximumCandidates) != 0 ||
+		got.ActiveValidatorLimit != want.ActiveValidatorLimit ||
+		got.StandbyValidatorLimit != want.StandbyValidatorLimit ||
+		got.PolicyHash != want.PolicyHash {
+		t.Fatalf("unexpected policy decode: got=%+v err=%v", got, err)
+	}
+}
+
+func TestDecodeKoreonRegistryV1CandidateRecord(t *testing.T) {
+	parsed, err := parseKoreonRegistryV1ABI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := koreonRegistryV1CandidateRecord{
+		Operator: common.HexToAddress("0x100"),
+		SignerAddress: common.HexToAddress("0x101"),
+		VotePubkey: bytes.Repeat([]byte{0x11}, 48),
+		VoteProof: bytes.Repeat([]byte{0x22}, 96),
+		SelfBond: big.NewInt(100),
+		DelegatedBond: big.NewInt(200),
+		ActivationEpoch: 7,
+		ExitScheduled: true,
+		ExitEpoch: 9,
+		Registered: true,
+		Jailed: false,
+	}
+	output, err := parsed.Methods["candidateAt"].Outputs.Pack(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeKoreonRegistryV1CandidateRecord(output)
+	if err != nil || got.Operator != want.Operator || got.SignerAddress != want.SignerAddress ||
+		!bytes.Equal(got.VotePubkey, want.VotePubkey) || !bytes.Equal(got.VoteProof, want.VoteProof) ||
+		got.SelfBond.Cmp(want.SelfBond) != 0 || got.DelegatedBond.Cmp(want.DelegatedBond) != 0 ||
+		got.ActivationEpoch != want.ActivationEpoch || got.ExitScheduled != want.ExitScheduled ||
+		got.ExitEpoch != want.ExitEpoch || got.Registered != want.Registered || got.Jailed != want.Jailed {
+		t.Fatalf("unexpected candidate decode: got=%+v err=%v", got, err)
+	}
+}
