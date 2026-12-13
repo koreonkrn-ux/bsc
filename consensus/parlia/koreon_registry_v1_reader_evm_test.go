@@ -68,6 +68,7 @@ func buildKoreonRegistryV1Runtime(
 		"candidateCount":         pack("candidateCount", count),
 		"snapshotCommitment":     pack("snapshotCommitment", [32]byte(commitment)),
 	}
+	candidateStorage := make(map[common.Hash]common.Hash)
 	candidateOutputs := make([][]byte, len(records))
 	for i := range records {
 		candidateOutputs[i] = pack("candidateAt", records[i])
@@ -87,7 +88,6 @@ func buildKoreonRegistryV1Runtime(
 		}
 	}
 
-	candidateStorage := make(map[common.Hash]common.Hash)
 	var code []byte
 	labels := make(map[string]int)
 	var jumps []koreonRuntimeJumpPatch
