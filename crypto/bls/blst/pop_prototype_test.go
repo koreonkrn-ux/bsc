@@ -12,7 +12,7 @@ import (
 // These tests are an isolated prototype of the IETF BLS proof-of-possession
 // construction. They do not change the production Prysm wrapper or Parlia.
 // The PoP signs the serialized public key using the separate BLS_POP DST.
-var koreonPoPDST = []byte("BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_")
+// They reuse koreonPoPDST from koreon_pop.go so tests and helper share one DST.
 
 func prototypePoP(sk *blstlib.SecretKey) ([]byte, *blstlib.P1Affine) {
 	pk := new(blstlib.P1Affine).From(sk)
