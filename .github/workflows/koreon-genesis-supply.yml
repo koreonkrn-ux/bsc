@@ -17,6 +17,9 @@ on:
     paths:
       - "core/koreon_genesis_supply.go"
       - "core/koreon_genesis_supply_test.go"
+      - "core/koreon_genesis_profile_test.go"
+      - "core/genesis.go"
+      - "params/config.go"
       - ".github/workflows/koreon-genesis-supply.yml"
   workflow_dispatch:
 
