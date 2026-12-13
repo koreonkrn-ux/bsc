@@ -31,10 +31,10 @@ type KoreonValidatorRegistrySnapshotReader interface {
 }
 
 // ResolveKoreonValidatorSet binds registry data and election parameters to
-// the requested parent identity before running the pure deterministic
-// election. It does not itself authenticate BLS keys or implement a state
-// reader; those responsibilities belong to the consensus-owned reader.
-func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, parentHash common.Hash, parentNumber uint64) (KoreonElectionResult, error) {
+// the requested parent identity, verifies every candidate's IETF BLS POP, and
+// only then runs the deterministic election. The verifier is mandatory: a
+// registry reader cannot authorize candidates by setting AdmissionVerified.
+func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, verifier KoreonProofOfPossessionVerifier, parentHash common.Hash, parentNumber uint64) (KoreonElectionResult, error) {
 	if reader == nil {
 		return KoreonElectionResult{}, errKoreonRegistryReaderUnavailable
 	}
@@ -45,6 +45,10 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, par
 	if snapshot.ParentHash != parentHash || snapshot.ParentNumber != parentNumber {
 		return KoreonElectionResult{}, errKoreonRegistryParentMismatch
 	}
+	verifiedCandidates, err := VerifyKoreonCandidateAdmissions(snapshot.Candidates, verifier)
+	if err != nil {
+		return KoreonElectionResult{}, err
+	}
 	config := KoreonElectionConfig{
 		ActiveCount:      snapshot.Config.ActiveCount,
 		StandbyCount:     snapshot.Config.StandbyCount,
@@ -52,7 +56,7 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, par
 		MinimumTotalBond: cloneElectionBigInt(snapshot.Config.MinimumTotalBond),
 		CurrentEpoch:     snapshot.Config.CurrentEpoch,
 	}
-	return ElectKoreonValidators(snapshot.Candidates, config)
+	return ElectKoreonValidators(verifiedCandidates, config)
 }
 
 func cloneElectionBigInt(value *big.Int) *big.Int {
