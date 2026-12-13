@@ -16,6 +16,7 @@ func koreonRegistryTestConfig() *params.KoreonConsensusConfig {
 		TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
 		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
 		ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
+		RegistrySnapshotGasLimit: 25_000_000, // Test fixture only; not a selected network parameter.
 	}
 }
 
