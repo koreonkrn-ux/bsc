@@ -49,6 +49,22 @@ func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 	}
 }
 
+
+func TestKoreonParliaResolverRejectsRegistryCodeHashMismatch(t *testing.T) {
+	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
+	view := testKoreonParentView(parent.Hash(), 42).(*koreonParentStateView)
+	view.state.(*fakeKoreonReadOnlyState).codeHash = common.HexToHash("0xdead")
+	reader := &fakeKoreonRegistryReader{}
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
+	engine.ConfigureKoreonValidatorRegistry(reader, &koreonRegistryPOPVerifier{})
+	if _, _, err := engine.resolveCurrentValidators(parent, view); !errors.Is(err, errKoreonRegistryCodeHashMismatch) {
+		t.Fatalf("expected registry code hash mismatch, got %v", err)
+	}
+	if reader.gotHash != (common.Hash{}) {
+		t.Fatal("registry reader ran before code hash validation")
+	}
+}
+
 func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
