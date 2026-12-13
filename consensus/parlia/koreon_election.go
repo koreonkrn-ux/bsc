@@ -1,0 +1,136 @@
+package parlia
+
+import (
+	"bytes"
+	"errors"
+	"math/big"
+	"sort"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+var (
+	errKoreonElectionInvalidConfig = errors.New("invalid koreon election configuration")
+	errKoreonElectionInvalidCandidate = errors.New("invalid koreon validator candidate")
+	errKoreonElectionDuplicateSigner = errors.New("duplicate koreon validator signer")
+	errKoreonElectionDuplicateVoteKey = errors.New("duplicate koreon validator BLS key")
+	errKoreonElectionInsufficientCandidates = errors.New("insufficient eligible koreon validator candidates")
+)
+
+// KoreonElectionCandidate is an immutable view of candidate data read from one
+// canonical parent-state snapshot. AdmissionVerified must only be set by the
+// consensus-enforced PoP admission path; this function does not verify PoP.
+type KoreonElectionCandidate struct {
+	Operator          common.Address
+	Signer            common.Address
+	VotePubkey        []byte
+	SelfBond          *big.Int
+	DelegatedBond     *big.Int
+	AdmissionVerified bool
+	Jailed            bool
+	Retiring          bool
+}
+
+// KoreonElectionConfig contains protocol parameters. No economic defaults are
+// supplied: callers must pass the parameters selected by the chain profile.
+type KoreonElectionConfig struct {
+	ActiveCount       int
+	StandbyCount      int
+	MinimumSelfBond   *big.Int
+	MinimumTotalBond  *big.Int
+}
+
+// KoreonElectionResult is ordered by stake descending, then signer ascending.
+type KoreonElectionResult struct {
+	Active  []KoreonElectionCandidate
+	Standby []KoreonElectionCandidate
+}
+
+func cloneElectionCandidate(candidate KoreonElectionCandidate) KoreonElectionCandidate {
+	candidate.VotePubkey = append([]byte(nil), candidate.VotePubkey...)
+	if candidate.SelfBond != nil {
+		candidate.SelfBond = new(big.Int).Set(candidate.SelfBond)
+	}
+	if candidate.DelegatedBond != nil {
+		candidate.DelegatedBond = new(big.Int).Set(candidate.DelegatedBond)
+	}
+	return candidate
+}
+
+func electionBond(candidate KoreonElectionCandidate) *big.Int {
+	total := new(big.Int)
+	if candidate.SelfBond != nil {
+		total.Add(total, candidate.SelfBond)
+	}
+	if candidate.DelegatedBond != nil {
+		total.Add(total, candidate.DelegatedBond)
+	}
+	return total
+}
+
+// ElectKoreonValidators deterministically partitions a canonical candidate
+// snapshot into active and standby sets. It performs structural checks and
+// identity uniqueness checks, but deliberately does not perform BLS PoP
+// verification or read chain state. The caller must supply candidates and
+// parameters derived from the same canonical parent state.
+func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonElectionConfig) (KoreonElectionResult, error) {
+	if config.ActiveCount <= 0 || config.StandbyCount < 0 ||
+		config.MinimumSelfBond == nil || config.MinimumTotalBond == nil ||
+		config.MinimumSelfBond.Sign() < 0 || config.MinimumTotalBond.Sign() < 0 {
+		return KoreonElectionResult{}, errKoreonElectionInvalidConfig
+	}
+
+	seenSigners := make(map[common.Address]struct{}, len(candidates))
+	seenVoteKeys := make(map[[48]byte]struct{}, len(candidates))
+	eligible := make([]KoreonElectionCandidate, 0, len(candidates))
+
+	for _, candidate := range candidates {
+		if candidate.Operator == (common.Address{}) || candidate.Signer == (common.Address{}) ||
+			len(candidate.VotePubkey) != 48 || candidate.SelfBond == nil ||
+			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
+			candidate.DelegatedBond.Sign() < 0 {
+			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
+		}
+		var voteKey [48]byte
+		copy(voteKey[:], candidate.VotePubkey)
+		if _, exists := seenSigners[candidate.Signer]; exists {
+			return KoreonElectionResult{}, errKoreonElectionDuplicateSigner
+		}
+		if _, exists := seenVoteKeys[voteKey]; exists {
+			return KoreonElectionResult{}, errKoreonElectionDuplicateVoteKey
+		}
+		seenSigners[candidate.Signer] = struct{}{}
+		seenVoteKeys[voteKey] = struct{}{}
+
+		if !candidate.AdmissionVerified || candidate.Jailed || candidate.Retiring ||
+			candidate.SelfBond.Cmp(config.MinimumSelfBond) < 0 ||
+			electionBond(candidate).Cmp(config.MinimumTotalBond) < 0 {
+			continue
+		}
+		eligible = append(eligible, cloneElectionCandidate(candidate))
+	}
+
+	sort.Slice(eligible, func(i, j int) bool {
+		left, right := electionBond(eligible[i]), electionBond(eligible[j])
+		if cmp := left.Cmp(right); cmp != 0 {
+			return cmp > 0
+		}
+		return bytes.Compare(eligible[i].Signer[:], eligible[j].Signer[:]) < 0
+	})
+
+	required := config.ActiveCount + config.StandbyCount
+	if len(eligible) < required {
+		return KoreonElectionResult{}, errKoreonElectionInsufficientCandidates
+	}
+	result := KoreonElectionResult{
+		Active:  make([]KoreonElectionCandidate, config.ActiveCount),
+		Standby: make([]KoreonElectionCandidate, config.StandbyCount),
+	}
+	for i := range result.Active {
+		result.Active[i] = cloneElectionCandidate(eligible[i])
+	}
+	for i := range result.Standby {
+		result.Standby[i] = cloneElectionCandidate(eligible[config.ActiveCount+i])
+	}
+	return result, nil
+}
