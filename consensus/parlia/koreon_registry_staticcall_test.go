@@ -1,0 +1,66 @@
+package parlia
+
+import (
+	"math/big"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/consensus"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/params"
+)
+
+type koreonStaticCallTestChain struct {
+	config *params.ChainConfig
+}
+
+func (c *koreonStaticCallTestChain) Config() *params.ChainConfig { return c.config }
+func (c *koreonStaticCallTestChain) CurrentHeader() *types.Header { return nil }
+func (c *koreonStaticCallTestChain) GetHeader(common.Hash, uint64) *types.Header { return nil }
+func (c *koreonStaticCallTestChain) GetHeaderByNumber(uint64) *types.Header { return nil }
+func (c *koreonStaticCallTestChain) GetHeaderByHash(common.Hash) *types.Header { return nil }
+func (c *koreonStaticCallTestChain) Engine() consensus.Engine { return nil }
+
+func TestKoreonRegistryStaticCallRejectsMissingContext(t *testing.T) {
+	parent := &types.Header{Number: big.NewInt(1), Difficulty: big.NewInt(1)}
+	target := common.HexToAddress("0x1001")
+	if _, err := executeKoreonRegistryStaticCall(nil, parent, nil, target, nil); err != errKoreonStaticCallContext {
+		t.Fatalf("expected missing context error, got %v", err)
+	}
+}
+
+func TestKoreonRegistryStaticCallRejectsMismatchedParentView(t *testing.T) {
+	parent := &types.Header{
+		Number: big.NewInt(42), Difficulty: big.NewInt(1),
+		Root: common.HexToHash("0x1234"), ParentHash: common.HexToHash("0xabcd"),
+	}
+	view := &koreonParentStateView{
+		parentHash: common.HexToHash("0xdead"),
+		parentNumber: 42,
+		stateRoot: parent.Root,
+		state: &fakeKoreonReadOnlyState{},
+	}
+	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
+	target := common.HexToAddress("0x1001")
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, target, nil); err != errKoreonStaticCallContext {
+		t.Fatalf("expected parent identity rejection, got %v", err)
+	}
+}
+
+func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T) {
+	parent := &types.Header{
+		Number: big.NewInt(42), Difficulty: big.NewInt(1),
+		Root: common.HexToHash("0x1234"), ParentHash: common.HexToHash("0xabcd"),
+	}
+	view := &koreonParentStateView{
+		parentHash: parent.Hash(),
+		parentNumber: 42,
+		stateRoot: parent.Root,
+		state: &fakeKoreonReadOnlyState{code: []byte{0x00}},
+	}
+	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
+	target := common.HexToAddress("0x1001")
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, target, nil); err != errKoreonStaticCallState {
+		t.Fatalf("expected StateDB type rejection, got %v", err)
+	}
+}
