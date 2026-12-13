@@ -138,4 +138,27 @@ func TestResolveKoreonValidatorSetFailsClosedWithoutPOPVerifier(t *testing.T) {
 	if _, err := ResolveKoreonValidatorSet(reader, nil, parentHash, 42); !errors.Is(err, errKoreonAdmissionVerifierUnavailable) {
 		t.Fatalf("expected missing PoP verifier error, got %v", err)
 	}
+
+func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T) {
+    parentHash := common.HexToHash("0x1234")
+    first := registryCandidate()
+    second := electionCandidate(2, 2, 12, 10, 0)
+    second.VoteProof = make([]byte, 96)
+    reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+        ParentHash: parentHash,
+        ParentNumber: 42,
+        Candidates: []KoreonElectionCandidate{first, second},
+        Config: KoreonElectionConfig{
+            ActiveCount: 1,
+            MaximumCandidates: 1,
+            MinimumSelfBond: big.NewInt(1),
+            MinimumTotalBond: big.NewInt(1),
+        },
+    }}
+    _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, parentHash, 42)
+    if !errors.Is(err, errKoreonElectionCandidateLimitExceeded) {
+        t.Fatalf("expected candidate population limit error, got %v", err)
+    }
+}
+
 }
