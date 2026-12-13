@@ -64,3 +64,28 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 		t.Fatalf("expected StateDB type rejection, got %v", err)
 	}
 }
+
+
+func TestKoreonRegistryStaticCallRejectsUnpinnedRegistryCodeHash(t *testing.T) {
+	parent := &types.Header{
+		Number: big.NewInt(42), Difficulty: big.NewInt(1),
+		Root: common.HexToHash("0x1234"), ParentHash: common.HexToHash("0xabcd"),
+	}
+	registry := common.HexToAddress("0x1001")
+	pinnedHash := common.HexToHash("0xaaaa")
+	view := &koreonParentStateView{
+		parentHash: parent.Hash(),
+		parentNumber: 42,
+		stateRoot: parent.Root,
+		state: &fakeKoreonReadOnlyState{codeHash: common.HexToHash("0xbbbb")},
+	}
+	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{
+		KoreonConsensus: &params.KoreonConsensusConfig{
+			ValidatorRegistryAddress: registry,
+			ValidatorRegistryCodeHash: pinnedHash,
+		},
+	}}
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, registry, nil); err != errKoreonStaticCallCodeHash {
+		t.Fatalf("expected pinned code hash rejection, got %v", err)
+	}
+}
