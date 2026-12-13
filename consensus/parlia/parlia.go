@@ -1391,6 +1391,10 @@ func (p *Parlia) distributeFinalityReward(chain consensus.ChainHeaderReader, sta
 }
 
 func (p *Parlia) EstimateGasReservedForSystemTxs(chain consensus.ChainHeaderReader, header *types.Header) uint64 {
+	// Koreon does not inherit BNB system transactions or their reserved gas budget.
+	if p.chainConfig.IsKoreon() {
+		return 0
+	}
 	parent := chain.GetHeaderByHash(header.ParentHash)
 	if parent != nil {
 		// Mainnet and Chapel have both passed Feynman. Now, simplify the logic before and during the Feynman hard fork.
@@ -1404,7 +1408,7 @@ func (p *Parlia) EstimateGasReservedForSystemTxs(chain consensus.ChainHeaderRead
 			// 	updateValidatorTxGas = uint64(12_160_000)
 			// )
 			// suggestReservedGas := depositTxGas
-			// if !p.chainConfig.IsKoreon() && header.Difficulty.Cmp(diffInTurn) != 0 {
+			// if header.Difficulty.Cmp(diffInTurn) != 0 {
 			// 	snap, err := p.snapshot(chain, header.Number.Uint64()-1, header.ParentHash, nil)
 			// 	if err != nil || !snap.SignRecently(snap.inturnValidator()) {
 			// 		suggestReservedGas += slashTxGas
@@ -1468,7 +1472,7 @@ func (p *Parlia) Finalize(chain consensus.ChainHeaderReader, header *types.Heade
 			return errors.New("init contract failed")
 		}
 	}
-	if header.Difficulty.Cmp(diffInTurn) != 0 {
+	if !p.chainConfig.IsKoreon() && header.Difficulty.Cmp(diffInTurn) != 0 {
 		snap, err := p.snapshot(chain, header.Number.Uint64()-1, header.ParentHash, nil)
 		if err != nil {
 			return err
