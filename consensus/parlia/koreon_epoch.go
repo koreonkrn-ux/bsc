@@ -48,7 +48,9 @@ func isKoreonValidatorSetActivationBlock(number uint64, profile *params.KoreonCo
 // retains its epoch-start encoding.
 func isValidatorSetCheckpointForConfig(block uint64, chainConfig *params.ChainConfig, epochLength uint64) bool {
 	if chainConfig != nil && chainConfig.IsKoreon() {
-		return isKoreonValidatorSetActivationBlock(block, chainConfig.KoreonConsensus)
+		// Genesis carries the initial validator set even when later transitions
+		// use a non-zero activation offset.
+		return block == 0 || isKoreonValidatorSetActivationBlock(block, chainConfig.KoreonConsensus)
 	}
 	return isEpochStartForConfig(block, chainConfig, epochLength)
 }
