@@ -1,13 +1,16 @@
 package parlia
 
 import (
+	"crypto/ecdsa"
 	"errors"
 	"math"
+	"math/big"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/rawdb"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/params"
 )
 
@@ -224,5 +227,67 @@ func TestKoreonSnapshotPersistenceRoundTripPreservesConsensusAndRecentState(t *t
 	otherChain.KoreonConsensus = &otherProfile
 	if err := validateSnapshotProfile(restored, &otherChain); err == nil {
 		t.Fatal("snapshot from a different activation schedule was accepted after restart")
+	}
+}
+
+
+func TestKoreonSignedBlockActivatesNewValidatorSetForNextBlock(t *testing.T) {
+	oldKey, err := crypto.GenerateKey()
+	if err != nil { t.Fatalf("generate outgoing validator key: %v", err) }
+	newKey, err := crypto.GenerateKey()
+	if err != nil { t.Fatalf("generate incoming validator key: %v", err) }
+	oldValidator := crypto.PubkeyToAddress(oldKey.PublicKey)
+	newValidator := crypto.PubkeyToAddress(newKey.PublicKey)
+	if oldValidator == newValidator { t.Fatal("generated validator keys unexpectedly match") }
+
+	config := &params.ChainConfig{
+		ChainID: big.NewInt(999999),
+		Koreon: true,
+		Parlia: &params.ParliaConfig{},
+		KoreonConsensus: &params.KoreonConsensusConfig{
+			GenesisBlock: 0, EpochLength: 2, BlockIntervalMillis: 1000,
+			TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 1,
+		},
+	}
+	parent := &types.Header{Number: big.NewInt(0), GasLimit: 30_000_000, Time: 1}
+	engine := New(config, nil, nil, parent.Hash())
+	snap := newSnapshot(config.Parlia, engine.signatures, 0, parent.Hash(), []common.Address{oldValidator}, nil, nil, config)
+
+	makeSignedHeader := func(number uint64, parentHash common.Hash, key *ecdsa.PrivateKey, validatorPayload []byte) *types.Header {
+		extra := make([]byte, extraVanity+len(validatorPayload)+extraSeal)
+		copy(extra[extraVanity:], validatorPayload)
+		header := &types.Header{
+			ParentHash: parentHash, Number: new(big.Int).SetUint64(number),
+			Coinbase: crypto.PubkeyToAddress(key.PublicKey), UncleHash: types.EmptyUncleHash,
+			Difficulty: new(big.Int).Set(diffInTurn), GasLimit: parent.GasLimit,
+			Time: number + 1, Extra: extra,
+		}
+		hash := types.SealHash(header, config.ChainID)
+		sig, signErr := crypto.Sign(hash[:], key)
+		if signErr != nil { t.Fatalf("sign block %d: %v", number, signErr) }
+		copy(header.Extra[len(header.Extra)-extraSeal:], sig)
+		return header
+	}
+
+	// The activation header is signed by the outgoing set and carries the
+	// address-only validator payload. That set must become active only after it.
+	activation := makeSignedHeader(1, parent.Hash(), oldKey, newValidator.Bytes())
+	activated, err := snap.apply([]*types.Header{activation}, nil, nil, config)
+	if err != nil { t.Fatalf("outgoing validator could not sign activation block: %v", err) }
+	if _, ok := activated.Validators[newValidator]; !ok || len(activated.Validators) != 1 {
+		t.Fatalf("activation did not install exactly the incoming validator: %#v", activated.Validators)
+	}
+	if _, ok := activated.Validators[oldValidator]; ok {
+		t.Fatal("outgoing validator remained authorized after activation")
+	}
+
+	// The next block must accept the incoming key and reject the outgoing key.
+	oldSignedNext := makeSignedHeader(2, activation.Hash(), oldKey, nil)
+	if _, err := activated.apply([]*types.Header{oldSignedNext}, nil, nil, config); err == nil || !strings.Contains(err.Error(), "unauthorized validator") {
+		t.Fatalf("old validator should be unauthorized after activation, got %v", err)
+	}
+	newSignedNext := makeSignedHeader(2, activation.Hash(), newKey, nil)
+	if _, err := activated.apply([]*types.Header{newSignedNext}, nil, nil, config); err != nil {
+		t.Fatalf("incoming validator could not sign first post-activation block: %v", err)
 	}
 }
