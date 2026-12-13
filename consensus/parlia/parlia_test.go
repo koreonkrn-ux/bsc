@@ -1472,3 +1472,10 @@ func (c *mockParlia) FinalizeAndAssemble(chain consensus.ChainHeaderReader, head
 func (c *mockParlia) CalcDifficulty(chain consensus.ChainHeaderReader, time uint64, parent *types.Header) *big.Int {
 	return big.NewInt(1)
 }
+
+func TestKoreonDoesNotReserveGasForBNBSystemTransactions(t *testing.T) {
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
+	if got := engine.EstimateGasReservedForSystemTxs(nil, nil); got != 0 {
+		t.Fatalf("Koreon reserved gas = %d, want 0", got)
+	}
+}
