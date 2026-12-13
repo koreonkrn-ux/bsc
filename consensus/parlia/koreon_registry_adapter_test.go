@@ -63,6 +63,52 @@ func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
 	}
 }
 
+func TestResolveKoreonValidatorSetPreservesPendingExitEpochSemantics(t *testing.T) {
+	parentHash := common.HexToHash("0x4567")
+	candidate := registryCandidate()
+	candidate.Retiring = true
+	candidate.ExitEpoch = 12
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash,
+		ParentNumber: 77,
+		Candidates: []KoreonElectionCandidate{candidate},
+		Config: func() KoreonElectionConfig {
+			config := electionConfig(1, 0, 1, 1)
+			config.CurrentEpoch = 11
+			return config
+		}(),
+	}}
+	verifier := &koreonRegistryPOPVerifier{}
+	result, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Active) != 1 || result.Active[0].ExitEpoch != 12 || !result.Active[0].Retiring {
+		t.Fatalf("resolver did not preserve exit-pending lifecycle: %+v", result)
+	}
+
+	reader.snapshot.Config.CurrentEpoch = 12
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
+		t.Fatalf("resolver did not apply effective exit at epoch 12: %v", err)
+	}
+}
+
+func TestResolveKoreonValidatorSetRejectsPendingExitWithoutEffectiveEpoch(t *testing.T) {
+	parentHash := common.HexToHash("0x4567")
+	candidate := registryCandidate()
+	candidate.Retiring = true
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash,
+		ParentNumber: 77,
+		Candidates: []KoreonElectionCandidate{candidate},
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	verifier := &koreonRegistryPOPVerifier{}
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 77); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected missing effective exit epoch to fail closed, got %v", err)
+	}
+}
+
 func TestResolveKoreonValidatorSetRejectsMismatchedParent(t *testing.T) {
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: common.HexToHash("0x9999"), ParentNumber: 42,
