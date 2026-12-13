@@ -1,6 +1,10 @@
 package parlia
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/ethereum/go-ethereum/params"
+)
 
 var errKoreonEpochSchedule = errors.New("invalid Koreon epoch schedule")
 
