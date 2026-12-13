@@ -133,6 +133,13 @@ func TestDecodeKoreonRegistryV1CandidateRecord(t *testing.T) {
 		got.ExitEpoch != want.ExitEpoch || got.Registered != want.Registered || got.Jailed != want.Jailed {
 		t.Fatalf("unexpected candidate decode: got=%+v err=%v", got, err)
 	}
+
+	if _, err := decodeKoreonRegistryV1CandidateRecord(append(append([]byte(nil), output...), 0)); err == nil {
+		t.Fatal("candidate decoder accepted trailing ABI data")
+	}
+	if _, err := decodeKoreonRegistryV1CandidateRecord(output[:len(output)-1]); err == nil {
+		t.Fatal("candidate decoder accepted truncated ABI data")
+	}
 }
 
 
