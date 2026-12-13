@@ -155,3 +155,25 @@ func TestTimestampCompatError(t *testing.T) {
 	require.Equal(t, newTimestampCompatError(errWhat, newUint64(0), newUint64(1681338455)).Error(),
 		"mismatching Shanghai fork timestamp in database (have timestamp 0, want timestamp 1681338455, rewindto timestamp 0)")
 }
+
+func TestRulesSeparateKoreonFromBNBNetworkPrecompiles(t *testing.T) {
+	bnb := &ChainConfig{
+		ChainID: big.NewInt(56),
+		Parlia:  &ParliaConfig{},
+	}
+	koreon := &ChainConfig{
+		ChainID: big.NewInt(999999),
+		Parlia:  &ParliaConfig{},
+		Koreon:  true,
+	}
+
+	if !bnb.Rules(big.NewInt(1), false, 0).IsInBSC {
+		t.Fatal("BNB Parlia rules must retain BNB precompile profile")
+	}
+	if koreon.Rules(big.NewInt(1), false, 0).IsInBSC {
+		t.Fatal("Koreon rules must not select BNB-only precompiles")
+	}
+	if !koreon.IsInBSC() {
+		t.Fatal("Koreon must retain Parlia consensus capability")
+	}
+}
