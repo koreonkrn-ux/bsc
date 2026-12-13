@@ -69,3 +69,32 @@ func TestKoreonEIP712CandidateAuthorizationVector(t *testing.T) {
 		t.Fatal("unexpected EIP-712 encoded lengths")
 	}
 }
+
+func TestKoreonEIP712AuthorizationSignatureRecovery(t *testing.T) {
+	privateKey, err := crypto.HexToECDSA("0000000000000000000000000000000000000000000000000000000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	domainSeparator, _ := hex.DecodeString("e656ca164a994d6b57f2af168b06f14346cad5d0a03a6ad1d1806a33737a2ece")
+	structHash, _ := hex.DecodeString("f6c8a504278ac3feb58f310979fb7e7b70dbe02e8b3affa1d08bd5b4cedf23c1")
+	digest := crypto.Keccak256([]byte{0x19, 0x01}, domainSeparator, structHash)
+
+	signature, err := crypto.Sign(digest, privateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := crypto.SigToPub(digest, signature)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := crypto.PubkeyToAddress(privateKey.PublicKey)
+	if got := crypto.PubkeyToAddress(*recovered); got != expected {
+		t.Fatalf("recovered signer mismatch: got %s want %s", got.Hex(), expected.Hex())
+	}
+	if signature[64] > 1 {
+		t.Fatalf("signature recovery id is not canonical: %d", signature[64])
+	}
+	t.Logf("Koreon EIP-712 signature vector: signer=%s signature=%s", expected.Hex(), hex.EncodeToString(signature))
+}
