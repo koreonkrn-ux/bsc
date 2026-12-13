@@ -211,6 +211,40 @@ func TestKoreonPoPNegativeEncodingCorpus(t *testing.T) {
 	}
 }
 
+// TestKoreonPoPRejectsNonCanonicalFieldEncodings ensures compressed coordinates
+// at or above the BLS12-381 base-field modulus are rejected by both decoders.
+func TestKoreonPoPRejectsNonCanonicalFieldEncodings(t *testing.T) {
+	ikm := []byte("Koreon Gate 40 non-canonical field test key - never use in production")
+	sk := blstlib.KeyGen(ikm)
+	if sk == nil {
+		t.Fatal("blst non-canonical test key generation failed")
+	}
+	pk := new(blstlib.P1Affine).From(sk).Compress()
+	proof := new(blstlib.P2Affine).Sign(sk, pk, koreonPoPDST).Compress()
+
+	// BLS12-381 base-field modulus, big-endian. Set the compression bit
+	// while preserving the out-of-range field element.
+	modulus, err := hex.DecodeString("1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonCanonicalPK := append([]byte(nil), pk...)
+	copy(nonCanonicalPK, modulus)
+	nonCanonicalPK[0] |= 0x80
+	if VerifyKoreonProofOfPossession(nonCanonicalPK, proof) == nil ||
+		verifyKoreonPoPWithGnark(nonCanonicalPK, proof) {
+		t.Fatal("verifier accepted G1 coordinate equal to the field modulus")
+	}
+
+	nonCanonicalProof := append([]byte(nil), proof...)
+	copy(nonCanonicalProof[:48], modulus)
+	nonCanonicalProof[0] |= 0x80
+	if VerifyKoreonProofOfPossession(pk, nonCanonicalProof) == nil ||
+		verifyKoreonPoPWithGnark(pk, nonCanonicalProof) {
+		t.Fatal("verifier accepted G2 coordinate equal to the field modulus")
+	}
+}
+
 // FuzzVerifyKoreonProofOfPossession exercises both independent decoders and
 // verification paths with arbitrary wire inputs. The deterministic valid seed
 // ensures the fuzzer also explores the expensive valid-point/pairing path.
