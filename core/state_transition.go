@@ -34,6 +34,12 @@ import (
 	"github.com/holiman/uint256"
 )
 
+// useBSCSystemAddressForFees keeps the BNB fee accumulator specific to BNB networks.
+// Koreon uses the normal validator coinbase fee path while its own reward policy is developed.
+func useBSCSystemAddressForFees(config *params.ChainConfig) bool {
+	return config != nil && config.IsInBSC() && !config.IsKoreon()
+}
+
 // ExecutionResult includes all output after executing given evm
 // message no matter the execution itself is successful or not.
 type ExecutionResult struct {
@@ -698,7 +704,7 @@ func (st *stateTransition) execute() (*ExecutionResult, error) {
 	fee := new(uint256.Int).SetUint64(st.gasUsed())
 	fee.Mul(fee, effectiveTip)
 	// consensus engine is parlia
-	if st.evm.ChainConfig().IsInBSC() && !st.evm.ChainConfig().IsKoreon() {
+	if useBSCSystemAddressForFees(st.evm.ChainConfig()) {
 		st.state.AddBalance(consensus.SystemAddress, fee, tracing.BalanceIncreaseRewardTransactionFee)
 		// add extra blob fee reward
 		if rules.IsCancun {
