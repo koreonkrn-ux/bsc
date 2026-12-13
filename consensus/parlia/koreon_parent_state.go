@@ -110,3 +110,34 @@ func (v *koreonParentStateView) GetState(address common.Address, slot common.Has
 func (v *koreonParentStateView) Error() error {
 	return v.state.Error()
 }
+
+
+// koreonParentGetHashFn resolves BLOCKHASH relative to the exact parent header.
+// It never consults CurrentHeader and rejects broken or mismatched ancestry.
+// The EVM's 256-block BLOCKHASH window is enforced here.
+func koreonParentGetHashFn(parent *types.Header, getHeader func(common.Hash, uint64) *types.Header) func(uint64) common.Hash {
+	return func(number uint64) common.Hash {
+		if parent == nil || parent.Number == nil || !parent.Number.IsUint64() || getHeader == nil {
+			return common.Hash{}
+		}
+		parentNumber := parent.Number.Uint64()
+		if number >= parentNumber || parentNumber-number > 256 {
+			return common.Hash{}
+		}
+		cursor := parent
+		for cursor.Number.Uint64() > number {
+			wantNumber := cursor.Number.Uint64() - 1
+			wantHash := cursor.ParentHash
+			if wantNumber == number {
+				return wantHash
+			}
+			next := getHeader(wantHash, wantNumber)
+			if next == nil || next.Number == nil || !next.Number.IsUint64() ||
+				next.Number.Uint64() != wantNumber || next.Hash() != wantHash {
+				return common.Hash{}
+			}
+			cursor = next
+		}
+		return common.Hash{}
+	}
+}
