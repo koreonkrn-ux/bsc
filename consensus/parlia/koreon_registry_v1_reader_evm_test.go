@@ -114,26 +114,42 @@ func buildKoreonRegistryV1Runtime(
 	push1(0)
 	code = append(code, 0xfd) // REVERT
 
-	// candidateAt(uint256) selects a fixture record by its calldata index.
+	// candidateAt(uint256) uses one contiguous fixed-width table. Every
+	// record has the same ABI size because the BLS key and proof lengths are
+	// validated as fixed 48-byte and 96-byte values. This avoids one jump branch
+	// and one code-copy routine per candidate, keeping the 256-record fixture
+	// below EVM runtime-code limits.
 	mark("candidateDispatch")
 	code = append(code, 0x50) // POP selector
-	push1(4)
-	code = append(code, 0x35, 0x80) // CALLDATALOAD; DUP1
-	push1(0)
-	code = append(code, 0x14) // EQ
-	if len(candidateOutputs) > 0 {
-		jumpTo("return_candidate_0")
-		code = append(code, 0x57)
+	if len(candidateOutputs) == 0 {
+		push1(0)
+		push1(0)
+		code = append(code, 0xfd) // REVERT: no candidate records
+	} else {
+		for i := 1; i < len(candidateOutputs); i++ {
+			if len(candidateOutputs[i]) != len(candidateOutputs[0]) {
+				t.Fatalf("candidate ABI output %d has inconsistent size", i)
+			}
+		}
+		push1(4)
+		code = append(code, 0x35) // CALLDATALOAD: candidate index
+		push2(uint16(len(candidateOutputs[0])))
+		code = append(code, 0x02) // MUL
+		code = append(code, 0x61, 0, 0) // PUSH2 candidate table offset
+		candidateTablePatch := len(code) - 2
+		code = append(code, 0x01) // ADD
+		push2(uint16(len(candidateOutputs[0])))
+		push1(0)
+		code = append(code, 0x39) // CODECOPY
+		push2(uint16(len(candidateOutputs[0])))
+		push1(0)
+		code = append(code, 0xf3) // RETURN
+		combined := make([]byte, 0, len(candidateOutputs)*len(candidateOutputs[0]))
+		for _, output := range candidateOutputs {
+			combined = append(combined, output...)
+		}
+		dataPatches = append(dataPatches, koreonRuntimeDataPatch{position: candidateTablePatch, data: combined})
 	}
-	if len(candidateOutputs) > 1 {
-		push1(1)
-		code = append(code, 0x14) // EQ
-		jumpTo("return_candidate_1")
-		code = append(code, 0x57)
-	}
-	push1(0)
-	push1(0)
-	code = append(code, 0xfd)
 
 	addReturn := func(label string, data []byte) {
 		mark(label)
@@ -148,9 +164,6 @@ func buildKoreonRegistryV1Runtime(
 	}
 	for _, method := range []string{"consensusSchemaVersion", "consensusParameters", "candidateCount"} {
 		addReturn("return_"+method, outputs[method])
-	}
-	for i, output := range candidateOutputs {
-		addReturn("return_candidate_"+string(rune('0'+i)), output)
 	}
 	addReturn("return_snapshotCommitment", outputs["snapshotCommitment"])
 
@@ -238,6 +251,54 @@ func TestKoreonRegistryV1ReaderExecutesCompleteSnapshotAgainstStateDB(t *testing
 	}
 	if parent.StateRoot() != root || parent.state.(*state.StateDB).IntermediateRoot(false) != root {
 		t.Fatal("registry STATICCALL mutated the canonical parent state")
+	}
+}
+
+
+func TestKoreonRegistryV1ReaderReadsMaximumCandidatePopulation(t *testing.T) {
+	policy, _ := registryV1CommitmentFixture()
+	policy.MaximumCandidates = big.NewInt(256)
+	policy.ActiveValidatorLimit = 21
+	policy.StandbyValidatorLimit = 10
+	policy.PolicyHash = common.Hash{}
+	policyHash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil {
+		t.Fatalf("compute max-population policy hash: %v", err)
+	}
+	policy.PolicyHash = policyHash
+
+	records := make([]koreonRegistryV1CandidateRecord, 256)
+	for i := range records {
+		pubkey := make([]byte, 48)
+		pubkey[0] = byte(i >> 8)
+		pubkey[1] = byte(i)
+		proof := make([]byte, 96)
+		for j := range proof {
+			proof[j] = byte(i + j + 1)
+		}
+		records[i] = koreonRegistryV1CandidateRecord{
+			Operator: common.BigToAddress(big.NewInt(int64(i + 1))),
+			SignerAddress: common.BigToAddress(big.NewInt(int64(i + 1001))),
+			VotePubkey: pubkey,
+			VoteProof: proof,
+			SelfBond: big.NewInt(100),
+			DelegatedBond: big.NewInt(200),
+			Registered: true,
+		}
+	}
+	reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, records, nil, nil, koreonRegistryV1SchemaVersion, 30_000_000,
+	)
+	snapshot, err := reader.ReadKoreonValidatorRegistrySnapshot(parent)
+	if err != nil {
+		t.Fatalf("read maximum-size V1 snapshot: %v", err)
+	}
+	if len(snapshot.Candidates) != 256 {
+		t.Fatalf("candidate count = %d, want 256", len(snapshot.Candidates))
+	}
+	if snapshot.Candidates[0].Operator != common.BigToAddress(big.NewInt(1)) ||
+		snapshot.Candidates[255].Operator != common.BigToAddress(big.NewInt(256)) {
+		t.Fatal("maximum-size snapshot was not returned in canonical operator order")
 	}
 }
 
