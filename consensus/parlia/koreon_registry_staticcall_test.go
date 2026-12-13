@@ -73,6 +73,7 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 	}
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{KoreonConsensus: &params.KoreonConsensusConfig{
 		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: pinnedHash,
+		RegistrySnapshotGasLimit: 3_000_000,
 	}}}
 	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
 		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
