@@ -817,6 +817,10 @@ type KoreonConsensusConfig struct {
 	ValidatorSetActivationOffset uint64 `json:"validatorSetActivationOffset"`
 	ValidatorRegistryAddress common.Address `json:"validatorRegistryAddress"`
 	ValidatorRegistryCodeHash common.Hash `json:"validatorRegistryCodeHash"`
+	// RegistrySnapshotGasLimit bounds the total regular gas spent reading one
+	// validator-registry snapshot. It is genesis-pinned and must be calibrated
+	// against the deployed registry bytecode before a network profile is finalized.
+	RegistrySnapshotGasLimit uint64 `json:"registrySnapshotGasLimit"`
 }
 
 // Validate rejects incomplete or internally inconsistent Koreon consensus
@@ -846,6 +850,9 @@ func (c *KoreonConsensusConfig) Validate() error {
 	}
 	if c.ValidatorRegistryCodeHash == (common.Hash{}) {
 		return errors.New("Koreon validator registry code hash must be pinned in genesis")
+	}
+	if c.RegistrySnapshotGasLimit == 0 {
+		return errors.New("Koreon registry snapshot gas limit must be greater than zero")
 	}
 	if c.ValidatorSetActivationOffset > math.MaxUint64-c.GenesisBlock {
 		return errors.New("Koreon genesis plus validator activation offset overflows uint64")
