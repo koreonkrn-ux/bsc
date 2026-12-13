@@ -98,3 +98,55 @@ func TestKoreonPoPPrototypeRejectsMalformedLengthsAndInfinity(t *testing.T) {
 		t.Fatal("infinity public key/proof was accepted")
 	}
 }
+
+// The following tests exercise the isolated production helper. They do not
+// connect proof verification to Parlia, staking contracts, or validator election.
+func TestKoreonProductionPoPHelperAcceptsValidProof(t *testing.T) {
+	sk := testSecretKey(0x61)
+	proof, pk := prototypePoP(sk)
+	if err := VerifyKoreonProofOfPossession(pk.Compress(), proof); err != nil {
+		t.Fatalf("valid PoP rejected: %v", err)
+	}
+}
+
+func TestKoreonProductionPoPHelperRejectsWrongKeyAndTampering(t *testing.T) {
+	proof, _ := prototypePoP(testSecretKey(0x62))
+	otherPK := new(blstlib.P1Affine).From(testSecretKey(0x63)).Compress()
+	if err := VerifyKoreonProofOfPossession(otherPK, proof); err == nil {
+		t.Fatal("PoP for another key was accepted")
+	}
+
+	validProof, validPK := prototypePoP(testSecretKey(0x64))
+	validProof[23] ^= 0x01
+	if err := VerifyKoreonProofOfPossession(validPK.Compress(), validProof); err == nil {
+		t.Fatal("tampered PoP was accepted")
+	}
+}
+
+func TestKoreonProductionPoPHelperRejectsMalformedAndInfinity(t *testing.T) {
+	if err := VerifyKoreonProofOfPossession(make([]byte, 47), make([]byte, 96)); err == nil {
+		t.Fatal("short public key was accepted")
+	}
+	if err := VerifyKoreonProofOfPossession(make([]byte, 48), make([]byte, 95)); err == nil {
+		t.Fatal("short proof was accepted")
+	}
+
+	infinityPK := make([]byte, 48)
+	infinityPK[0] = 0xc0
+	validProof, _ := prototypePoP(testSecretKey(0x65))
+	if err := VerifyKoreonProofOfPossession(infinityPK, validProof); err == nil {
+		t.Fatal("infinity public key was accepted")
+	}
+}
+
+func TestKoreonProductionPoPHelperRejectsOrdinarySignatureDST(t *testing.T) {
+	sk := testSecretKey(0x66)
+	pk := new(blstlib.P1Affine).From(sk)
+	pkBytes := pk.Compress()
+	ordinary := new(blstlib.P2Affine).Sign(sk, pkBytes,
+		[]byte("BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_"))
+	if err := VerifyKoreonProofOfPossession(pkBytes, ordinary.Compress()); err == nil {
+		t.Fatal("ordinary signature was accepted as standardized PoP")
+	}
+}
+
