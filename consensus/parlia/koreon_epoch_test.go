@@ -80,3 +80,27 @@ func TestParliaReadsKoreonConsensusProfileWithoutBNBDefaults(t *testing.T) {
 		t.Fatalf("non-Koreon profile changed: profile=%v err=%v", profile, err)
 	}
 }
+
+func TestIsEpochStartForConfigUsesKoreonGenesisAnchor(t *testing.T) {
+	koreon := &params.ChainConfig{
+		Koreon: true,
+		KoreonConsensus: &params.KoreonConsensusConfig{
+			GenesisBlock: 100, EpochLength: 10, BlockIntervalMillis: 1000,
+			TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		},
+	}
+	for _, tc := range []struct {
+		block uint64
+		want  bool
+	}{
+		{99, false}, {100, true}, {109, false}, {110, true}, {120, true},
+	} {
+		if got := isEpochStartForConfig(tc.block, koreon, 10); got != tc.want {
+			t.Fatalf("isEpochStartForConfig(%d) = %t, want %t", tc.block, got, tc.want)
+		}
+	}
+	bnb := &params.ChainConfig{}
+	if !isEpochStartForConfig(200, bnb, 200) || isEpochStartForConfig(201, bnb, 200) {
+		t.Fatal("non-Koreon modulo epoch behavior changed")
+	}
+}
