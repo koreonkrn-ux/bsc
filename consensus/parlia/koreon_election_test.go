@@ -61,9 +61,11 @@ func TestElectKoreonValidatorsFiltersIneligibleCandidates(t *testing.T) {
 	underbonded := electionCandidate(4, 4, 14, 9, 100)
 	eligible := electionCandidate(5, 5, 15, 10, 0)
 
+	config := electionConfig(1, 0, 10, 10)
+	config.CurrentEpoch = 1 // The scheduled exit is effective at this epoch.
 	got, err := ElectKoreonValidators(
 		[]KoreonElectionCandidate{jailed, retiring, unadmitted, underbonded, eligible},
-		electionConfig(1, 0, 10, 10),
+		config,
 	)
 	if err != nil {
 		t.Fatal(err)
