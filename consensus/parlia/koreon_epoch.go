@@ -42,6 +42,17 @@ func isKoreonValidatorSetActivationBlock(number uint64, profile *params.KoreonCo
 	return (number-profile.GenesisBlock)%profile.EpochLength == profile.ValidatorSetActivationOffset
 }
 
+
+// isValidatorSetCheckpointForConfig identifies the block that carries the
+// validator-set payload. Koreon uses its configured activation offset; BNB
+// retains its epoch-start encoding.
+func isValidatorSetCheckpointForConfig(block uint64, chainConfig *params.ChainConfig, epochLength uint64) bool {
+	if chainConfig != nil && chainConfig.IsKoreon() {
+		return isKoreonValidatorSetActivationBlock(block, chainConfig.KoreonConsensus)
+	}
+	return isEpochStartForConfig(block, chainConfig, epochLength)
+}
+
 // isEpochStartForConfig applies the Koreon genesis anchor when the chain profile
 // selects Koreon. Other Parlia networks retain the upstream modulo rule.
 func isEpochStartForConfig(block uint64, chainConfig *params.ChainConfig, epochLength uint64) bool {
