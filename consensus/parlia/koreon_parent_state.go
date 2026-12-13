@@ -29,6 +29,19 @@ type koreonReadOnlyState interface {
 	Error() error
 }
 
+// KoreonParentStateView exposes read-only state anchored to one exact parent.
+// Implementations must not redirect reads to the current head or an external RPC.
+type KoreonParentStateView interface {
+	ParentHash() common.Hash
+	ParentNumber() uint64
+	StateRoot() common.Hash
+	Exist(address common.Address) bool
+	GetCode(address common.Address) []byte
+	GetNonce(address common.Address) uint64
+	GetState(address common.Address, slot common.Hash) common.Hash
+	Error() error
+}
+
 // koreonParentStateView binds read-only access to one exact parent identity.
 type koreonParentStateView struct {
 	parentHash   common.Hash
