@@ -87,7 +87,7 @@ func buildKoreonRegistryV1Runtime(
 		labels[label] = len(code)
 		code = append(code, 0x5b) // JUMPDEST
 	}
-	selector := func(method string) [4]byte { return parsed.Methods[method].ID }
+	selector := func(method string) []byte { return parsed.Methods[method].ID }
 
 	// Load the first four calldata bytes as a uint32 selector.
 	push1(0)
@@ -100,7 +100,7 @@ func buildKoreonRegistryV1Runtime(
 	} {
 		code = append(code, 0x80, 0x63) // DUP1; PUSH4
 		id := selector(method)
-		code = append(code, id[:]...)
+		code = append(code, id...)
 		code = append(code, 0x14) // EQ
 		if method == "candidateAt" {
 			jumpTo("candidateDispatch")
