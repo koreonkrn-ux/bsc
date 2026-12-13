@@ -281,6 +281,11 @@ func New(
 	ethAPI *ethapi.BlockChainAPI,
 	genesisHash common.Hash,
 ) *Parlia {
+	// Validate the complete chain profile before reading Parlia fields. A Koreon
+	// node must never start with incomplete parameters and silently inherit BNB defaults.
+	if err := chainConfig.ValidateConsensusProfile(); err != nil {
+		panic(fmt.Errorf("invalid Parlia chain profile: %w", err))
+	}
 	// get parlia config
 	parliaConfig := chainConfig.Parlia
 	log.Info("Parlia", "chainConfig", chainConfig)
@@ -2458,8 +2463,31 @@ func (p *Parlia) backOffTime(snap *Snapshot, parent, header *types.Header, val c
 	}
 }
 
+// koreonConsensusConfig returns the genesis-pinned Koreon consensus profile.
+// A nil result is valid only for non-Koreon networks.
+func (p *Parlia) koreonConsensusConfig() (*params.KoreonConsensusConfig, error) {
+	if p.chainConfig == nil {
+		return nil, errors.New("missing Parlia chain configuration")
+	}
+	if !p.chainConfig.IsKoreon() {
+		return nil, nil
+	}
+	if err := p.chainConfig.ValidateConsensusProfile(); err != nil {
+		return nil, fmt.Errorf("invalid Koreon consensus profile: %w", err)
+	}
+	return p.chainConfig.KoreonConsensus, nil
+}
+
 // BlockInterval returns number of blocks in one epoch for the given header
 func (p *Parlia) epochLength(chain consensus.ChainHeaderReader, header *types.Header, parents []*types.Header) (uint64, error) {
+	if config, err := p.koreonConsensusConfig(); err != nil {
+		return 0, err
+	} else if config != nil {
+		if header == nil {
+			return 0, errUnknownBlock
+		}
+		return config.EpochLength, nil
+	}
 	if header == nil {
 		return defaultEpochLength, errUnknownBlock
 	}
@@ -2475,6 +2503,14 @@ func (p *Parlia) epochLength(chain consensus.ChainHeaderReader, header *types.He
 
 // BlockInterval returns the block interval in milliseconds for the given header
 func (p *Parlia) BlockInterval(chain consensus.ChainHeaderReader, header *types.Header) (uint64, error) {
+	if config, err := p.koreonConsensusConfig(); err != nil {
+		return 0, err
+	} else if config != nil {
+		if header == nil {
+			return 0, errUnknownBlock
+		}
+		return config.BlockIntervalMillis, nil
+	}
 	if header == nil {
 		return defaultBlockInterval, errUnknownBlock
 	}
