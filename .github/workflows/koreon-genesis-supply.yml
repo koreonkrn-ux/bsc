@@ -16,7 +16,9 @@ on:
       - "consensus/parlia/koreon_election.go"
       - "consensus/parlia/koreon_election_test.go"
       - "consensus/parlia/koreon_registry_adapter.go"
-      - "consensus/parlia/koreon_registry_adapter_test.go"\n      - "consensus/parlia/koreon_epoch_encoding.go"\n      - "consensus/parlia/koreon_epoch_encoding_test.go"
+      - "consensus/parlia/koreon_registry_adapter_test.go"
+      - "consensus/parlia/koreon_epoch_encoding.go"
+      - "consensus/parlia/koreon_epoch_encoding_test.go"
       - "consensus/parlia/parlia_test.go"
       - "core/systemcontracts/upgrade.go"
       - "core/systemcontracts/upgrade_test.go"
@@ -72,7 +74,9 @@ jobs:
         run: go test ./consensus/parlia -run "^TestElectKoreonValidators" -count=1
       - name: Test Koreon parent-state validator registry adapter
         run: go test ./consensus/parlia -run "^TestResolveKoreonValidatorSet" -count=1
-      - name: Test Koreon Parlia epoch validator encoding\n        run: go test ./consensus/parlia -run "^(TestBuildKoreonParliaValidatorSet|TestEncodeKoreonParliaEpochValidatorBytes)" -count=1\n      - name: Test Koreon validator registry isolation
+      - name: Test Koreon Parlia epoch validator encoding
+        run: go test ./consensus/parlia -run "^(TestBuildKoreonParliaValidatorSet|TestEncodeKoreonParliaEpochValidatorBytes)" -count=1
+      - name: Test Koreon validator registry isolation
         run: go test ./consensus/parlia -run "TestKoreonDoesNotQueryBNBValidatorRegistry" -count=1
       - name: Test Koreon Parlia system-transaction isolation
         run: go test ./consensus/parlia -run "TestKoreonDoesNotReserveGasForBNBSystemTransactions" -count=1
