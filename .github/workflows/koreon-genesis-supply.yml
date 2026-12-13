@@ -50,6 +50,10 @@ jobs:
         run: go test ./core -run "TestFeeRoutingIsNetworkProfileSpecific" -count=1
       - name: Test Koreon fixed-supply validator
         run: go test ./core -run "TestValidateKoreonGenesisSupply|TestKoreonGenesisSupplyWeiReturnsCopy|TestKoreonGenesisToBlockEnforcesFixedSupply|TestNonKoreonGenesisDoesNotApplyKoreonSupplyRule" -count=1
+      - name: Test Koreon and BNB network-rule separation
+        run: go test ./params -run "TestRulesSeparateKoreonFromBNBNetworkPrecompiles" -count=1
+      - name: Test Koreon excludes BNB-only precompiles
+        run: go test ./core/vm -run "TestKoreonCancunPrecompilesExcludeBNBConsensusAddresses" -count=1
       - name: Test params package
         run: go test ./params -run "^$" -count=1
       - name: Test Koreon system-contract isolation
