@@ -8,6 +8,21 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
+type koreonRegistryPOPVerifier struct { calls int; err error }
+
+func (v *koreonRegistryPOPVerifier) VerifyKoreonProofOfPossession(key, proof []byte) error {
+	v.calls++
+	if len(key) != 48 || len(proof) != 96 { return errors.New("unexpected proof wire length") }
+	return v.err
+}
+
+func registryCandidate() KoreonElectionCandidate {
+	candidate := electionCandidate(1, 1, 11, 10, 0)
+	candidate.VoteProof = make([]byte, 96)
+	candidate.AdmissionVerified = false
+	return candidate
+}
+
 type fakeKoreonRegistryReader struct {
 	snapshot KoreonValidatorRegistrySnapshot
 	err      error
@@ -24,13 +39,15 @@ func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
 	parentHash := common.HexToHash("0x1234")
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: parentHash, ParentNumber: 42,
-		Candidates: []KoreonElectionCandidate{electionCandidate(1, 1, 11, 10, 0)},
+		Candidates: []KoreonElectionCandidate{registryCandidate()},
 		Config: electionConfig(1, 0, 1, 1),
 	}}
-	result, err := ResolveKoreonValidatorSet(reader, parentHash, 42)
+	verifier := &koreonRegistryPOPVerifier{}
+	result, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if verifier.calls != 1 { t.Fatalf("expected exactly one PoP verification, got %d", verifier.calls) }
 	if reader.gotHash != parentHash || reader.gotNum != 42 {
 		t.Fatal("reader was not asked for the exact parent")
 	}
@@ -44,14 +61,14 @@ func TestResolveKoreonValidatorSetRejectsMismatchedParent(t *testing.T) {
 		ParentHash: common.HexToHash("0x9999"), ParentNumber: 42,
 		Config: electionConfig(1, 0, 1, 1),
 	}}
-	_, err := ResolveKoreonValidatorSet(reader, common.HexToHash("0x1234"), 42)
+	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42)
 	if !errors.Is(err, errKoreonRegistryParentMismatch) {
 		t.Fatalf("expected parent mismatch, got %v", err)
 	}
 }
 
 func TestResolveKoreonValidatorSetFailsClosedWithoutReader(t *testing.T) {
-	_, err := ResolveKoreonValidatorSet(nil, common.HexToHash("0x1234"), 42)
+	_, err := ResolveKoreonValidatorSet(nil, &koreonRegistryPOPVerifier{}, common.HexToHash("0x1234"), 42)
 	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
 		t.Fatalf("expected missing reader error, got %v", err)
 	}
@@ -72,15 +89,46 @@ func TestResolveKoreonValidatorSetClonesElectionParameters(t *testing.T) {
 	minimumTotal := big.NewInt(1)
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: parentHash, ParentNumber: 42,
-		Candidates: []KoreonElectionCandidate{electionCandidate(1, 1, 11, 10, 0)},
+		Candidates: []KoreonElectionCandidate{registryCandidate()},
 		Config: KoreonElectionConfig{ActiveCount: 1, MinimumSelfBond: minimumSelf, MinimumTotalBond: minimumTotal},
 	}}
-	if _, err := ResolveKoreonValidatorSet(reader, parentHash, 42); err != nil {
+	if _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, parentHash, 42); err != nil {
 		t.Fatal(err)
 	}
 	minimumSelf.SetInt64(999)
 	minimumTotal.SetInt64(999)
 	if reader.snapshot.Config.MinimumSelfBond.Int64() != 999 || reader.snapshot.Config.MinimumTotalBond.Int64() != 999 {
 		t.Fatal("test fixture did not retain its own parameter references")
+	}
+}
+
+
+func TestResolveKoreonValidatorSetRejectsForgedAdmissionFlag(t *testing.T) {
+	parentHash := common.HexToHash("0x1234")
+	candidate := registryCandidate()
+	candidate.AdmissionVerified = true // Untrusted registry field must be ignored.
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash, ParentNumber: 42,
+		Candidates: []KoreonElectionCandidate{candidate},
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	verifier := &koreonRegistryPOPVerifier{err: errors.New("invalid proof")}
+	if _, err := ResolveKoreonValidatorSet(reader, verifier, parentHash, 42); err == nil {
+		t.Fatal("resolver trusted a forged admission flag")
+	}
+	if verifier.calls != 1 {
+		t.Fatalf("expected proof verifier call, got %d", verifier.calls)
+	}
+}
+
+func TestResolveKoreonValidatorSetFailsClosedWithoutPOPVerifier(t *testing.T) {
+	parentHash := common.HexToHash("0x1234")
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash, ParentNumber: 42,
+		Candidates: []KoreonElectionCandidate{registryCandidate()},
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	if _, err := ResolveKoreonValidatorSet(reader, nil, parentHash, 42); !errors.Is(err, errKoreonAdmissionVerifierUnavailable) {
+		t.Fatalf("expected missing PoP verifier error, got %v", err)
 	}
 }
