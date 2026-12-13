@@ -8,6 +8,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -24,8 +25,8 @@ var (
 	errKoreonRegistryV1DuplicateVoteKey = errors.New("duplicate Koreon registry V1 BLS key")
 )
 
-// KoreonValidatorRegistryV1Reader reads every consensus-facing field from
-// STATICCALLs against one exact parent state. It has no RPC/latest-state path.
+// KoreonValidatorRegistryV1Reader reads all consensus-facing fields using
+// bounded STATICCALLs against one exact parent state.
 type KoreonValidatorRegistryV1Reader struct {
 	chain core.ChainContext
 }
@@ -49,6 +50,12 @@ func (r *KoreonValidatorRegistryV1Reader) ReadKoreonValidatorRegistrySnapshot(pa
 		return KoreonValidatorRegistrySnapshot{}, errKoreonRegistryV1ReaderContext
 	}
 	profile := config.KoreonConsensus
+	header := r.chain.GetHeader(parent.ParentHash(), parent.ParentNumber())
+	if header == nil || header.Hash() != parent.ParentHash() || header.Number == nil ||
+		!header.Number.IsUint64() || header.Number.Uint64() != parent.ParentNumber() ||
+		header.Root != parent.StateRoot() {
+		return KoreonValidatorRegistrySnapshot{}, errKoreonRegistryV1ReaderContext
+	}
 	if parent.GetCodeHash(profile.ValidatorRegistryAddress) != profile.ValidatorRegistryCodeHash {
 		return KoreonValidatorRegistrySnapshot{}, errKoreonRegistryCodeHashMismatch
 	}
@@ -56,27 +63,7 @@ func (r *KoreonValidatorRegistryV1Reader) ReadKoreonValidatorRegistrySnapshot(pa
 	if err != nil {
 		return KoreonValidatorRegistrySnapshot{}, err
 	}
-
 	call := func(method string, index uint64) ([]byte, error) {
-		input, packErr := packKoreonRegistryV1Call(method, index)
-		if packErr != nil {
-			return nil, packErr
-		}
-		return executeKoreonRegistryStaticCall(
-			r.chain, nilSafeParentHeader(parent, r.chain), parent, budget,
-			profile.ValidatorRegistryAddress, input,
-		)
-	}
-
-	// The parent header is recovered only by the reader's exact parent-state
-	// binding. A missing or inconsistent header fails closed.
-	header := koreonRegistryParentHeader(parent, r.chain)
-	if header == nil || header.Hash() != parent.ParentHash() ||
-		header.Number == nil || !header.Number.IsUint64() ||
-		header.Number.Uint64() != parent.ParentNumber() || header.Root != parent.StateRoot() {
-		return KoreonValidatorRegistrySnapshot{}, errKoreonRegistryV1ReaderContext
-	}
-	call = func(method string, index uint64) ([]byte, error) {
 		input, packErr := packKoreonRegistryV1Call(method, index)
 		if packErr != nil {
 			return nil, packErr
@@ -111,10 +98,9 @@ func (r *KoreonValidatorRegistryV1Reader) ReadKoreonValidatorRegistrySnapshot(pa
 		countValue.Cmp(policy.MaximumCandidates) > 0 {
 		return KoreonValidatorRegistrySnapshot{}, errKoreonRegistryV1CandidateCount
 	}
-	count := int(countValue.Uint64())
-	records := make([]koreonRegistryV1CandidateRecord, 0, count)
-	for i := 0; i < count; i++ {
-		recordOutput, callErr := call("candidateAt", uint64(i))
+	records := make([]koreonRegistryV1CandidateRecord, 0, int(countValue.Uint64()))
+	for i := uint64(0); i < countValue.Uint64(); i++ {
+		recordOutput, callErr := call("candidateAt", i)
 		if callErr != nil {
 			return KoreonValidatorRegistrySnapshot{}, callErr
 		}
@@ -210,22 +196,6 @@ func validateAndSortKoreonRegistryV1Records(records []koreonRegistryV1CandidateR
 	return nil
 }
 
-// Keep a direct reference to the exact header through the canonical header
-// lookup. The helper rejects stale or mismatched ancestry rather than falling
-// back to the current head.
-func koreonRegistryParentHeader(parent KoreonParentStateView, chain core.ChainContext) *types.Header {
-	if parent == nil || chain == nil {
-		return nil
-	}
-	return chain.GetHeader(parent.ParentHash(), parent.ParentNumber())
-}
-
-// nilSafeParentHeader is intentionally never a fallback; it exists only to
-// make accidental use of a missing header return nil and fail closed.
-func nilSafeParentHeader(parent KoreonParentStateView, chain core.ChainContext) *types.Header {
-	return koreonRegistryParentHeader(parent, chain)
-}
-
 func computeKoreonRegistryV1SnapshotCommitment(policy koreonRegistryV1ConsensusParameters, records []koreonRegistryV1CandidateRecord) (common.Hash, error) {
 	encoded, err := packKoreonRegistryV1SnapshotCommitment(policy, records)
 	if err != nil {
@@ -233,3 +203,6 @@ func computeKoreonRegistryV1SnapshotCommitment(policy koreonRegistryV1ConsensusP
 	}
 	return crypto.Keccak256Hash(encoded), nil
 }
+
+// Ensure the exact-parent header type remains explicit in this reader's API.
+var _ *types.Header
