@@ -1144,7 +1144,15 @@ func init() {
 	}
 }
 
+func isKoreonSystemContractUpgradeDisabled(config *params.ChainConfig) bool {
+	return config != nil && config.IsKoreon()
+}
+
 func TryUpdateBuildInSystemContract(config *params.ChainConfig, blockNumber *big.Int, lastBlockTime uint64, blockTime uint64, statedb vm.StateDB, atBlockBegin bool) {
+	// Koreon owns its system-contract lifecycle; never inherit BNB upgrades or sentinels.
+	if isKoreonSystemContractUpgradeDisabled(config) {
+		return
+	}
 	if atBlockBegin {
 		if !config.IsFeynman(blockNumber, lastBlockTime) {
 			upgradeBuildInSystemContract(config, blockNumber, lastBlockTime, blockTime, statedb)
@@ -1169,6 +1177,9 @@ func TryUpdateBuildInSystemContract(config *params.ChainConfig, blockNumber *big
 }
 
 func upgradeBuildInSystemContract(config *params.ChainConfig, blockNumber *big.Int, lastBlockTime uint64, blockTime uint64, statedb vm.StateDB) {
+	if isKoreonSystemContractUpgradeDisabled(config) {
+		return
+	}
 	if config == nil || blockNumber == nil || statedb == nil || reflect.ValueOf(statedb).IsNil() {
 		return
 	}
