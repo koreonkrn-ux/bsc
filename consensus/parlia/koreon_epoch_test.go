@@ -222,7 +222,7 @@ func TestKoreonSnapshotPersistenceRoundTripPreservesConsensusAndRecentState(t *t
 	otherProfile.ValidatorSetActivationOffset = 5
 	otherChain := *chain
 	otherChain.KoreonConsensus = &otherProfile
-	if err := validateSnapshotProfile(&restored, &otherChain); err == nil {
+	if err := validateSnapshotProfile(restored, &otherChain); err == nil {
 		t.Fatal("snapshot from a different activation schedule was accepted after restart")
 	}
 }
