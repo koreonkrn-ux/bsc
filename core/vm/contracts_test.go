@@ -489,3 +489,24 @@ func TestDoubleSignSlashFailure(t *testing.T) {
 
 	testPrecompiledFailure("68", tc, t)
 }
+
+func TestKoreonCancunPrecompilesExcludeBNBConsensusAddresses(t *testing.T) {
+	bnb := activePrecompiledContracts(params.Rules{IsCancun: true, IsInBSC: true})
+	koreon := activePrecompiledContracts(params.Rules{IsCancun: true, IsInBSC: false})
+
+	for _, address := range []common.Address{
+		common.BytesToAddress([]byte{0x64}),
+		common.BytesToAddress([]byte{0x65}),
+		common.BytesToAddress([]byte{0x66}),
+		common.BytesToAddress([]byte{0x67}),
+		common.BytesToAddress([]byte{0x68}),
+		common.BytesToAddress([]byte{0x69}),
+	} {
+		if _, ok := bnb[address]; !ok {
+			t.Fatalf("expected BNB precompile %s to remain available on BNB", address)
+		}
+		if _, ok := koreon[address]; ok {
+			t.Fatalf("BNB-only precompile %s must not be active on Koreon", address)
+		}
+	}
+}
