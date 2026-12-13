@@ -1482,15 +1482,15 @@ func (c *ChainConfig) IsOnPasteur(currentBlockNumber *big.Int, lastBlockTime uin
 }
 
 // IsJenner returns whether time is either equal to the Jenner fork time or
-// greater. Jenner (BEP-706) is BSC-only, so this is gated on IsInBSC() —
+// greater. Jenner (BEP-706) is BNB-only, so this is gated on IsBNBNetwork() —
 // unlike IsPasteur/IsMendel/IsFermi, which have no such gate today. Those
 // are BSC-only in practice only because nothing sets their *Time field on
 // a non-Parlia config; for Jenner we make that guarantee explicit instead
 // of relying on convention, so a non-Parlia/non-BSC config can never
 // accidentally activate this BSC-only precompile even if some future code
-// path sets JennerTime on it.
+// path sets JennerTime on it. Koreon uses Parlia but is not the BNB network.
 func (c *ChainConfig) IsJenner(num *big.Int, time uint64) bool {
-	return c.IsInBSC() && c.IsLondon(num) && isTimestampForked(c.JennerTime, time)
+	return c.IsBNBNetwork() && c.IsLondon(num) && isTimestampForked(c.JennerTime, time)
 }
 
 // IsOnJenner returns whether currentBlockTime is either equal to the Jenner fork time or greater firstly.
