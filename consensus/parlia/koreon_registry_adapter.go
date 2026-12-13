@@ -10,6 +10,7 @@ import (
 var (
 	errKoreonRegistryReaderUnavailable = errors.New("koreon validator registry snapshot reader is unavailable")
 	errKoreonRegistryParentMismatch    = errors.New("koreon validator registry snapshot does not match requested parent")
+	errKoreonRegistryEpochMismatch     = errors.New("koreon validator registry epoch does not match parent-derived epoch")
 )
 
 // KoreonValidatorRegistrySnapshot is a complete registry view read from one
@@ -31,11 +32,11 @@ type KoreonValidatorRegistrySnapshotReader interface {
 	ReadKoreonValidatorRegistrySnapshot(parentHash common.Hash, parentNumber uint64) (KoreonValidatorRegistrySnapshot, error)
 }
 
-// ResolveKoreonValidatorSet binds registry data and election parameters to
-// the requested parent identity, verifies every candidate's IETF BLS POP, and
-// only then runs the deterministic election. The verifier is mandatory: a
-// registry reader cannot authorize candidates by setting AdmissionVerified.
-func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, verifier KoreonProofOfPossessionVerifier, parentHash common.Hash, parentNumber uint64) (KoreonElectionResult, error) {
+// ResolveKoreonValidatorSet binds registry data to the requested parent
+// identity and a parent-derived epoch, verifies every candidate's IETF BLS POP,
+// and only then runs the deterministic election. The reader cannot choose the
+// epoch used to evaluate activation or exit eligibility.
+func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, verifier KoreonProofOfPossessionVerifier, parentHash common.Hash, parentNumber, expectedEpoch uint64) (KoreonElectionResult, error) {
 	if reader == nil {
 		return KoreonElectionResult{}, errKoreonRegistryReaderUnavailable
 	}
@@ -45,6 +46,9 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, ver
 	}
 	if snapshot.ParentHash != parentHash || snapshot.ParentNumber != parentNumber {
 		return KoreonElectionResult{}, errKoreonRegistryParentMismatch
+	}
+	if snapshot.Config.CurrentEpoch != expectedEpoch {
+		return KoreonElectionResult{}, errKoreonRegistryEpochMismatch
 	}
 	// Enforce the chain-profile bound before BLS verification or any
 	// candidate-sized allocations. A reader cannot force unbounded PoP work.
@@ -59,12 +63,12 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, ver
 		return KoreonElectionResult{}, err
 	}
 	config := KoreonElectionConfig{
-		ActiveCount:      snapshot.Config.ActiveCount,
-		StandbyCount:     snapshot.Config.StandbyCount,
+		ActiveCount:       snapshot.Config.ActiveCount,
+		StandbyCount:      snapshot.Config.StandbyCount,
 		MaximumCandidates: snapshot.Config.MaximumCandidates,
-		MinimumSelfBond:  cloneElectionBigInt(snapshot.Config.MinimumSelfBond),
-		MinimumTotalBond: cloneElectionBigInt(snapshot.Config.MinimumTotalBond),
-		CurrentEpoch:     snapshot.Config.CurrentEpoch,
+		MinimumSelfBond:   cloneElectionBigInt(snapshot.Config.MinimumSelfBond),
+		MinimumTotalBond:  cloneElectionBigInt(snapshot.Config.MinimumTotalBond),
+		CurrentEpoch:      expectedEpoch,
 	}
 	return ElectKoreonValidators(verifiedCandidates, config)
 }
