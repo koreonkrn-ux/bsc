@@ -8,22 +8,28 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-func electionCandidate(operator, signer byte, voteKey byte, self, delegated int64) KoreonElectionCandidate {
+func electionCandidate(operator, signer, voteKey byte, self, delegated int64) KoreonElectionCandidate {
 	key := make([]byte, 48)
-	for i := range key { key[i] = voteKey }
+	for i := range key {
+		key[i] = voteKey
+	}
 	return KoreonElectionCandidate{
-		Operator: common.BytesToAddress([]byte{operator}),
-		Signer: common.BytesToAddress([]byte{signer}),
-		VotePubkey: key,
-		SelfBond: big.NewInt(self),
-		DelegatedBond: big.NewInt(delegated),
+		Operator:          common.BytesToAddress([]byte{operator}),
+		Signer:            common.BytesToAddress([]byte{signer}),
+		VotePubkey:        key,
+		SelfBond:          big.NewInt(self),
+		DelegatedBond:     big.NewInt(delegated),
 		AdmissionVerified: true,
 	}
 }
 
 func electionConfig(active, standby int, minSelf, minTotal int64) KoreonElectionConfig {
-	return KoreonElectionConfig{ActiveCount: active, StandbyCount: standby,
-		MinimumSelfBond: big.NewInt(minSelf), MinimumTotalBond: big.NewInt(minTotal)}
+	return KoreonElectionConfig{
+		ActiveCount:      active,
+		StandbyCount:     standby,
+		MinimumSelfBond:  big.NewInt(minSelf),
+		MinimumTotalBond: big.NewInt(minTotal),
+	}
 }
 
 func TestElectKoreonValidatorsStakeOrderAndSignerTieBreak(t *testing.T) {
@@ -33,7 +39,9 @@ func TestElectKoreonValidatorsStakeOrderAndSignerTieBreak(t *testing.T) {
 		electionCandidate(3, 7, 27, 20, 0),
 	}
 	got, err := ElectKoreonValidators(candidates, electionConfig(2, 1, 10, 10))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Active[0].Signer != common.BytesToAddress([]byte{7}) ||
 		got.Active[1].Signer != common.BytesToAddress([]byte{3}) ||
 		got.Standby[0].Signer != common.BytesToAddress([]byte{9}) {
@@ -42,13 +50,22 @@ func TestElectKoreonValidatorsStakeOrderAndSignerTieBreak(t *testing.T) {
 }
 
 func TestElectKoreonValidatorsFiltersIneligibleCandidates(t *testing.T) {
-	jailed := electionCandidate(1, 1, 11, 100, 0); jailed.Jailed = true
-	retiring := electionCandidate(2, 2, 12, 100, 0); retiring.Retiring = true
-	unadmitted := electionCandidate(3, 3, 13, 100, 0); unadmitted.AdmissionVerified = false
+	jailed := electionCandidate(1, 1, 11, 100, 0)
+	jailed.Jailed = true
+	retiring := electionCandidate(2, 2, 12, 100, 0)
+	retiring.Retiring = true
+	unadmitted := electionCandidate(3, 3, 13, 100, 0)
+	unadmitted.AdmissionVerified = false
 	underbonded := electionCandidate(4, 4, 14, 9, 100)
 	eligible := electionCandidate(5, 5, 15, 10, 0)
-	got, err := ElectKoreonValidators([]KoreonElectionCandidate{jailed, retiring, unadmitted, underbonded, eligible}, electionConfig(1, 0, 10, 10))
-	if err != nil { t.Fatal(err) }
+
+	got, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{jailed, retiring, unadmitted, underbonded, eligible},
+		electionConfig(1, 0, 10, 10),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got.Active) != 1 || got.Active[0].Signer != eligible.Signer {
 		t.Fatalf("unexpected eligible set: %+v", got)
 	}
@@ -57,43 +74,33 @@ func TestElectKoreonValidatorsFiltersIneligibleCandidates(t *testing.T) {
 func TestElectKoreonValidatorsRejectsDuplicateIdentities(t *testing.T) {
 	first := electionCandidate(1, 1, 11, 10, 0)
 	duplicateSigner := electionCandidate(2, 1, 12, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{first, duplicateSigner}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionDuplicateSigner) {
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{first, duplicateSigner}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionDuplicateSigner) {
 		t.Fatalf("expected duplicate signer error, got %v", err)
 	}
+
 	duplicateKey := electionCandidate(2, 2, 11, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{first, duplicateKey}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionDuplicateVoteKey) {
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{first, duplicateKey}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionDuplicateVoteKey) {
 		t.Fatalf("expected duplicate BLS key error, got %v", err)
 	}
 }
 
-func TestElectKoreonValidatorsFailsClosedOnInsufficientCandidates(t *testing.T) {
-	candidate := electionCandidate(1, 1, 11, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, electionConfig(2, 0, 1, 1)); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
-		t.Fatalf("expected insufficient candidates, got %v", err)
-	}
-}
-
-func TestElectKoreonValidatorsRejectsMalformedCandidateAndConfig(t *testing.T) {
-	candidate := electionCandidate(1, 1, 11, 10, 0)
-	candidate.VotePubkey = candidate.VotePubkey[:47]
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
-		t.Fatalf("expected malformed candidate error, got %v", err)
-	}
-	candidate = electionCandidate(1, 1, 11, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, KoreonElectionConfig{}); !errors.Is(err, errKoreonElectionInvalidConfig) {
-		t.Fatalf("expected invalid config error, got %v", err)
-	}
-}
-
-
 func TestElectKoreonValidatorsRejectsDuplicateOperatorAndZeroVoteKey(t *testing.T) {
 	first := electionCandidate(1, 1, 11, 10, 0)
 	duplicateOperator := electionCandidate(1, 2, 12, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{first, duplicateOperator}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionDuplicateOperator) {
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{first, duplicateOperator}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionDuplicateOperator) {
 		t.Fatalf("expected duplicate operator error, got %v", err)
 	}
+
 	zeroKey := electionCandidate(2, 2, 0, 10, 0)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{zeroKey}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{zeroKey}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionInvalidCandidate) {
 		t.Fatalf("expected zero vote key rejection, got %v", err)
 	}
 }
@@ -101,25 +108,63 @@ func TestElectKoreonValidatorsRejectsDuplicateOperatorAndZeroVoteKey(t *testing.
 func TestElectKoreonValidatorsRejectsStakeOutsideUint256(t *testing.T) {
 	candidate := electionCandidate(1, 1, 11, 10, 0)
 	candidate.SelfBond = new(big.Int).Lsh(big.NewInt(1), 256)
-	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionInvalidCandidate) {
 		t.Fatalf("expected uint256 stake bound rejection, got %v", err)
 	}
 }
-\nfunc TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T) {
+
+func TestElectKoreonValidatorsFailsClosedOnInsufficientCandidates(t *testing.T) {
+	candidate := electionCandidate(1, 1, 11, 10, 0)
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{candidate}, electionConfig(2, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
+		t.Fatalf("expected insufficient candidates, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsRejectsMalformedCandidateAndConfig(t *testing.T) {
+	candidate := electionCandidate(1, 1, 11, 10, 0)
+	candidate.VotePubkey = candidate.VotePubkey[:47]
+	if _, err := ElectKoreonValidators(
+		[]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1),
+	); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected malformed candidate error, got %v", err)
+	}
+
+	candidate = electionCandidate(1, 1, 11, 10, 0)
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, KoreonElectionConfig{}); !errors.Is(err, errKoreonElectionInvalidConfig) {
+		t.Fatalf("expected invalid config error, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T) {
 	candidates := []KoreonElectionCandidate{
 		electionCandidate(1, 9, 19, 10, 0),
 		electionCandidate(2, 3, 23, 10, 0),
 		electionCandidate(3, 7, 27, 20, 0),
 	}
 	before := append([]byte(nil), candidates[0].VotePubkey...)
+
 	first, err := ElectKoreonValidators(candidates, electionConfig(2, 1, 1, 1))
-	if err != nil { t.Fatal(err) }
-	second, err := ElectKoreonValidators(candidates, electionConfig(2, 1, 1, 1))
-	if err != nil { t.Fatal(err) }
-	for i := range first.Active {
-		if first.Active[i].Signer != second.Active[i].Signer { t.Fatal("active set is nondeterministic") }
+	if err != nil {
+		t.Fatal(err)
 	}
-	if string(before) != string(candidates[0].VotePubkey) { t.Fatal("input vote key mutated") }
+	second, err := ElectKoreonValidators(candidates, electionConfig(2, 1, 1, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range first.Active {
+		if first.Active[i].Signer != second.Active[i].Signer {
+			t.Fatal("active set is nondeterministic")
+		}
+	}
+	if string(before) != string(candidates[0].VotePubkey) {
+		t.Fatal("input vote key mutated")
+	}
 	first.Active[0].VotePubkey[0] ^= 0xff
-	if candidates[2].VotePubkey[0] == first.Active[0].VotePubkey[0] { t.Fatal("result aliases candidate input") }
+	if candidates[2].VotePubkey[0] == first.Active[0].VotePubkey[0] {
+		t.Fatal("result aliases candidate input")
+	}
 }
