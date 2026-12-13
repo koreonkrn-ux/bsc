@@ -29,11 +29,12 @@ func executeKoreonRegistryStaticCall(
 	chain core.ChainContext,
 	parent *types.Header,
 	parentView KoreonParentStateView,
+	budget *koreonRegistrySnapshotGasBudget,
 	target common.Address,
 	input []byte,
 ) ([]byte, error) {
 	if chain == nil || chain.Config() == nil || parent == nil || parent.Number == nil || !parent.Number.IsUint64() ||
-		parent.Difficulty == nil || target == (common.Address{}) || parentView == nil {
+		parent.Difficulty == nil || target == (common.Address{}) || parentView == nil || budget == nil {
 		return nil, errKoreonStaticCallContext
 	}
 	if parentView.ParentHash() != parent.Hash() ||
@@ -87,14 +88,21 @@ func executeKoreonRegistryStaticCall(
 		GasPrice: uint256.NewInt(0),
 	})
 
-	output, _, err := evm.StaticCall(
+	allowance, err := budget.allowance()
+	if err != nil {
+		return nil, err
+	}
+	output, remainingGas, err := evm.StaticCall(
 		common.Address{},
 		target,
 		append([]byte(nil), input...),
-		vm.NewGasBudget(koreonRegistryStaticCallGas),
+		vm.NewGasBudget(allowance),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errKoreonStaticCallFailed, err)
+	}
+	if _, err := budget.charge(allowance, remainingGas); err != nil {
+		return nil, err
 	}
 	if err := isolatedState.Error(); err != nil {
 		return nil, fmt.Errorf("%w: %v", errKoreonStaticCallState, err)
