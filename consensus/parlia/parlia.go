@@ -1043,10 +1043,17 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 		return errKoreonRegistryBlockNumber
 	}
 	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
-	if parent == nil || parent.Hash() != header.ParentHash || parent.Number == nil || parent.Number.Uint64()+1 != header.Number.Uint64() {
+	if parent == nil || parent.Hash() != header.ParentHash || parent.Number == nil || !parent.Number.IsUint64() || parent.Number.Uint64()+1 != header.Number.Uint64() {
 		return errUnknownBlock
 	}
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chain, parent)
+	var parentState KoreonParentStateView
+	if p.chainConfig.IsKoreon() {
+		parentState, err = openKoreonParentStateView(chain, parent)
+		if err != nil {
+			return err
+		}
+	}
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(parent, parentState)
 	if err != nil {
 		return err
 	}
@@ -1281,10 +1288,17 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 		return errKoreonRegistryBlockNumber
 	}
 	parent := chain.GetHeader(header.ParentHash, header.Number.Uint64()-1)
-	if parent == nil || parent.Hash() != header.ParentHash || parent.Number == nil || parent.Number.Uint64()+1 != header.Number.Uint64() {
+	if parent == nil || parent.Hash() != header.ParentHash || parent.Number == nil || !parent.Number.IsUint64() || parent.Number.Uint64()+1 != header.Number.Uint64() {
 		return errUnknownBlock
 	}
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chain, parent)
+	var parentState KoreonParentStateView
+	if p.chainConfig.IsKoreon() {
+		parentState, err = openKoreonParentStateView(chain, parent)
+		if err != nil {
+			return err
+		}
+	}
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(parent, parentState)
 	if err != nil {
 		return err
 	}
