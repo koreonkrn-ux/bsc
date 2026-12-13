@@ -8,7 +8,10 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
-var errKoreonRegistryBlockNumber = errors.New("invalid Koreon registry parent number")
+var (
+	errKoreonRegistryBlockNumber = errors.New("invalid Koreon registry parent number")
+	errKoreonRegistryEpochConfig = errors.New("invalid Koreon registry epoch configuration")
+)
 
 // ConfigureKoreonValidatorRegistry installs the consensus-owned Koreon state
 // reader and IETF proof-of-possession verifier. Call this before the Parlia
@@ -28,11 +31,24 @@ func (p *Parlia) resolveCurrentValidators(parentHash common.Hash, parentNumber *
 	if parentNumber == nil || parentNumber.Sign() < 0 || !parentNumber.IsUint64() {
 		return nil, nil, errKoreonRegistryBlockNumber
 	}
+	profile := p.chainConfig.KoreonConsensus
+	if profile == nil || profile.Validate() != nil {
+		return nil, nil, errKoreonRegistryEpochConfig
+	}
+	parentNumberUint64 := parentNumber.Uint64()
+	currentEpoch, err := (KoreonEpochSchedule{
+		GenesisBlock: profile.GenesisBlock,
+		EpochLength:  profile.EpochLength,
+	}).EpochAt(parentNumberUint64)
+	if err != nil {
+		return nil, nil, err
+	}
 	result, err := ResolveKoreonValidatorSet(
 		p.koreonRegistryReader,
 		p.koreonPOPVerifier,
 		parentHash,
-		parentNumber.Uint64(),
+		parentNumberUint64,
+		currentEpoch,
 	)
 	if err != nil {
 		return nil, nil, err
