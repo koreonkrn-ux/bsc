@@ -146,6 +146,71 @@ func TestKoreonBouncyCastleIndependentPoPVector(t *testing.T) {
 	}
 }
 
+// TestKoreonPoPNegativeEncodingCorpus covers malformed wire boundaries and
+// distinguishes the dedicated PoP domain from ordinary BLS signatures.
+func TestKoreonPoPNegativeEncodingCorpus(t *testing.T) {
+	ikm := []byte("Koreon Gate 40 DST separation test key material - never use in production")
+	sk := blstlib.KeyGen(ikm)
+	if sk == nil {
+		t.Fatal("blst negative-corpus key generation failed")
+	}
+	pk := new(blstlib.P1Affine).From(sk).Compress()
+
+	ordinarySignatureDST := []byte("BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_")
+	ordinarySignature := new(blstlib.P2Affine).Sign(sk, pk, ordinarySignatureDST).Compress()
+	if VerifyKoreonProofOfPossession(pk, ordinarySignature) == nil {
+		t.Fatal("blst accepted an ordinary BLS signature as a PoP")
+	}
+	if verifyKoreonPoPWithGnark(pk, ordinarySignature) {
+		t.Fatal("gnark accepted an ordinary BLS signature as a PoP")
+	}
+
+	validProof := new(blstlib.P2Affine).Sign(sk, pk, koreonPoPDST).Compress()
+	for _, length := range []int{0, 1, 47, 49, 95, 97} {
+		malformedPK := make([]byte, length)
+		if VerifyKoreonProofOfPossession(malformedPK, validProof) == nil ||
+			verifyKoreonPoPWithGnark(malformedPK, validProof) {
+			t.Fatalf("verifier accepted public key with invalid length %d", length)
+		}
+
+		malformedProof := make([]byte, length)
+		if VerifyKoreonProofOfPossession(pk, malformedProof) == nil ||
+			verifyKoreonPoPWithGnark(pk, malformedProof) {
+			t.Fatalf("verifier accepted proof with invalid length %d", length)
+		}
+	}
+
+	// Compressed infinity has a canonical flag byte but must never be a
+	// validator public key or a possession proof.
+	infinityPK := make([]byte, 48)
+	infinityPK[0] = 0xc0
+	infinityProof := make([]byte, 96)
+	infinityProof[0] = 0xc0
+	if VerifyKoreonProofOfPossession(infinityPK, validProof) == nil ||
+		verifyKoreonPoPWithGnark(infinityPK, validProof) {
+		t.Fatal("verifier accepted canonical G1 infinity")
+	}
+	if VerifyKoreonProofOfPossession(pk, infinityProof) == nil ||
+		verifyKoreonPoPWithGnark(pk, infinityProof) {
+		t.Fatal("verifier accepted canonical G2 infinity")
+	}
+
+	// An infinity flag with a non-zero coordinate tail is malformed, not a
+	// second accepted representation of the identity.
+	malformedInfinityPK := append([]byte(nil), infinityPK...)
+	malformedInfinityPK[len(malformedInfinityPK)-1] = 1
+	malformedInfinityProof := append([]byte(nil), infinityProof...)
+	malformedInfinityProof[len(malformedInfinityProof)-1] = 1
+	if VerifyKoreonProofOfPossession(malformedInfinityPK, validProof) == nil ||
+		verifyKoreonPoPWithGnark(malformedInfinityPK, validProof) {
+		t.Fatal("verifier accepted malformed G1 infinity encoding")
+	}
+	if VerifyKoreonProofOfPossession(pk, malformedInfinityProof) == nil ||
+		verifyKoreonPoPWithGnark(pk, malformedInfinityProof) {
+		t.Fatal("verifier accepted malformed G2 infinity encoding")
+	}
+}
+
 // FuzzVerifyKoreonProofOfPossession exercises both independent decoders and
 // verification paths with arbitrary wire inputs. The deterministic valid seed
 // ensures the fuzzer also explores the expensive valid-point/pairing path.
