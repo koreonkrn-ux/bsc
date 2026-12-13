@@ -122,7 +122,11 @@ func TestKoreonEIP712AuthorizationRejectsWrongSignerAndAlteredDigest(t *testing.
 		t.Fatalf("valid signature recovered %s, want %s", got.Hex(), expected.Hex())
 	}
 
-	wrongSigner := crypto.PubkeyToAddress(crypto.ToECDSAUnsafe(commonTestPrivateKeyBytes()).PublicKey)
+	wrongKey, err := crypto.HexToECDSA("0000000000000000000000000000000000000000000000000000000000000002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongSigner := crypto.PubkeyToAddress(wrongKey.PublicKey)
 	if expected == wrongSigner {
 		t.Fatal("test fixture unexpectedly produced identical signer addresses")
 	}
@@ -136,11 +140,4 @@ func TestKoreonEIP712AuthorizationRejectsWrongSignerAndAlteredDigest(t *testing.
 	if err == nil && crypto.PubkeyToAddress(*alteredRecovered) == expected {
 		t.Fatal("signature unexpectedly valid for altered authorization digest")
 	}
-}
-
-// commonTestPrivateKeyBytes returns a second deterministic, test-only ECDSA key.
-func commonTestPrivateKeyBytes() []byte {
-	key := make([]byte, 32)
-	key[31] = 2
-	return key
 }
