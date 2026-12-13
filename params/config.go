@@ -832,6 +832,7 @@ func (c *KoreonConsensusConfig) Validate() error {
 	if c.TurnLength == 0 {
 		return errors.New("Koreon turn length must be greater than zero")
 	}
+	if c.TurnLength > math.MaxUint8 { return errors.New("Koreon turn length exceeds Parlia snapshot representation") }
 	if c.SnapshotVersion == 0 {
 		return errors.New("Koreon snapshot version must be greater than zero")
 	}
