@@ -107,7 +107,9 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
 			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
 			candidate.DelegatedBond.BitLen() > 256 ||
-			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) {
+			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
+			(candidate.Retiring && candidate.ExitEpoch == 0) ||
+			(!candidate.Retiring && candidate.ExitEpoch != 0) {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
 		}
 
@@ -129,7 +131,7 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		seenSigners[candidate.Signer] = struct{}{}
 		seenVoteKeys[voteKey] = struct{}{}
 
-		if !candidate.AdmissionVerified || candidate.Jailed || candidate.Retiring ||
+		if !candidate.AdmissionVerified || candidate.Jailed ||
 			candidate.ActivationEpoch > config.CurrentEpoch ||
 			(candidate.ExitEpoch != 0 && config.CurrentEpoch >= candidate.ExitEpoch) ||
 			candidate.SelfBond.Cmp(config.MinimumSelfBond) < 0 ||
