@@ -97,7 +97,7 @@ func TestResolveKoreonValidatorSetClonesElectionParameters(t *testing.T) {
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: parentHash, ParentNumber: 42,
 		Candidates: []KoreonElectionCandidate{registryCandidate()},
-		Config: KoreonElectionConfig{ActiveCount: 1, MinimumSelfBond: minimumSelf, MinimumTotalBond: minimumTotal},
+		Config: KoreonElectionConfig{ActiveCount: 1, MaximumCandidates: 1000, MinimumSelfBond: minimumSelf, MinimumTotalBond: minimumTotal},
 	}}
 	if _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, parentHash, 42); err != nil {
 		t.Fatal(err)
