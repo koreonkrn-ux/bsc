@@ -19,12 +19,14 @@ var (
 )
 
 // KoreonElectionCandidate is an immutable view of candidate data read from one
-// canonical parent-state snapshot. AdmissionVerified must only be set by the
-// consensus-enforced PoP admission path; this function does not verify PoP.
+// canonical parent-state snapshot. VoteProof is the standardized 96-byte
+// proof-of-possession submitted with VotePubkey. AdmissionVerified is derived
+// by VerifyKoreonCandidateAdmissions, never trusted from registry input.
 type KoreonElectionCandidate struct {
 	Operator          common.Address
 	Signer            common.Address
 	VotePubkey        []byte
+	VoteProof         []byte
 	SelfBond          *big.Int
 	DelegatedBond     *big.Int
 	AdmissionVerified bool
@@ -52,6 +54,7 @@ type KoreonElectionResult struct {
 
 func cloneElectionCandidate(candidate KoreonElectionCandidate) KoreonElectionCandidate {
 	candidate.VotePubkey = append([]byte(nil), candidate.VotePubkey...)
+	candidate.VoteProof = append([]byte(nil), candidate.VoteProof...)
 	if candidate.SelfBond != nil {
 		candidate.SelfBond = new(big.Int).Set(candidate.SelfBond)
 	}
