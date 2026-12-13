@@ -104,3 +104,12 @@ func TestIsEpochStartForConfigUsesKoreonGenesisAnchor(t *testing.T) {
 		t.Fatal("non-Koreon modulo epoch behavior changed")
 	}
 }
+
+func TestKoreonValidatorSetActivationUsesGenesisAnchorAndOffset(t *testing.T) {
+	profile := &params.KoreonConsensusConfig{GenesisBlock: 100, EpochLength: 10, BlockIntervalMillis: 1000, TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 3}
+	for _, tc := range []struct{ block uint64; want bool }{{99,false},{100,false},{102,false},{103,true},{112,false},{113,true}} {
+		if got := isKoreonValidatorSetActivationBlock(tc.block, profile); got != tc.want { t.Fatalf("activation(%d)=%t want %t",tc.block,got,tc.want) }
+	}
+	profile.ValidatorSetActivationOffset = 0
+	if !isKoreonValidatorSetActivationBlock(100, profile) || isKoreonValidatorSetActivationBlock(103, profile) { t.Fatal("zero offset must activate only at epoch starts") }
+}
