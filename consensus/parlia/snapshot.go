@@ -405,7 +405,41 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 			nextBlockNumber%maxwellEpochLength == 0 {
 			snap.EpochLength = maxwellEpochLength
 		}
-		// change validator set
+		// Koreon switches the validator set at its genesis-anchored activation offset.
+		// The activation block is verified by the outgoing set; the new set signs the next block.
+		if chainConfig.IsKoreon() {
+			profile := chainConfig.KoreonConsensus
+			if isKoreonValidatorSetActivationBlock(number, profile) {
+				var checkpointHeader *types.Header
+				if profile.ValidatorSetActivationOffset == 0 {
+					checkpointHeader = header
+				} else {
+					checkpointHeader = FindAncientHeader(header, profile.ValidatorSetActivationOffset, chain, parents)
+				}
+				if checkpointHeader == nil { return nil, consensus.ErrUnknownAncestor }
+				newValArr, voteAddrs, err := parseValidators(checkpointHeader, chainConfig, profile.EpochLength)
+				if err != nil { return nil, err }
+				if len(newValArr) == 0 { return nil, errors.New("Koreon validator activation produced an empty validator set") }
+				newVals := make(map[common.Address]*ValidatorInfo, len(newValArr))
+				for idx, val := range newValArr {
+					info := &ValidatorInfo{}
+					if len(voteAddrs) == len(newValArr) { info.VoteAddress = voteAddrs[idx] }
+					newVals[val] = info
+				}
+				ordered := make([]common.Address, 0, len(newVals))
+				for val := range newVals { ordered = append(ordered, val) }
+				sort.Sort(validatorsAscending(ordered))
+				for idx, val := range ordered { newVals[val].Index = idx + 1 }
+				snap.Validators = newVals
+				// Keep the activation block's signer in recent history; it was
+				// authorized by the outgoing set and must remain replay-protected.
+				snap.Recents = map[uint64]common.Address{number: validator}
+				for block := range snap.RecentForkHashes {
+					if number-block >= snap.versionHistoryCheckLen() { delete(snap.RecentForkHashes, block) }
+				}
+				log.Debug("Koreon validator set activated", "block", number, "validators", len(newVals), "offset", profile.ValidatorSetActivationOffset)
+			}
+		} else {
 		if number > 0 && number%epochLength == snap.minerHistoryCheckLen() {
 			epochKey := math.MaxUint64 - header.Number.Uint64()/epochLength // impossible used as a block number
 			if chainConfig.IsBohr(header.Number, header.Time) {
@@ -471,6 +505,7 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 			for i := snap.versionHistoryCheckLen(); i < oldVersionsLen; i++ {
 				delete(snap.RecentForkHashes, number-i)
 			}
+		}
 		}
 	}
 	snap.Number += uint64(len(headers))
