@@ -10,6 +10,7 @@ on:
       - "crypto/bls/blst/koreon_eip712_vector_test.go"
       - "crypto/bls/blst/koreon_pop.go"
       - "crypto/bls/blst/koreon_pop_gnark_test.go"
+      - "crypto/bls/blst/testdata/generate_bouncycastle_pop_vector.java"
       - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
       - "crypto/bls/blst/koreon_prysm_compatibility_test.go"
       - "crypto/bls/blst/koreon_aggregate_admission_prototype_test.go"
@@ -25,6 +26,7 @@ on:
       - "crypto/bls/blst/koreon_eip712_vector_test.go"
       - "crypto/bls/blst/koreon_pop.go"
       - "crypto/bls/blst/koreon_pop_gnark_test.go"
+      - "crypto/bls/blst/testdata/generate_bouncycastle_pop_vector.java"
       - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
       - "crypto/bls/blst/koreon_prysm_compatibility_test.go"
       - "crypto/bls/blst/koreon_aggregate_admission_prototype_test.go"
@@ -42,6 +44,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Generate independent PoP fixture with Bouncy Castle
+        run: |
+          curl -fsSL https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.85.1/bcprov-jdk18on-1.85.1.jar -o /tmp/bcprov.jar
+          javac -cp /tmp/bcprov.jar -d /tmp crypto/bls/blst/testdata/generate_bouncycastle_pop_vector.java
+          java -cp /tmp:/tmp/bcprov.jar KoreonBouncyCastlePoPVector
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
