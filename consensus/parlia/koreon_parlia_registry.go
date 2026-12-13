@@ -5,7 +5,6 @@ import (
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/consensus"
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
@@ -25,7 +24,7 @@ func (p *Parlia) ConfigureKoreonValidatorRegistry(reader KoreonValidatorRegistry
 // resolveCurrentValidators is shared by epoch proposal and epoch verification.
 // BNB retains the original contract-backed path; Koreon uses only its exact
 // parent-state registry snapshot and mandatory BLS PoP admission.
-func (p *Parlia) resolveCurrentValidators(chain consensus.ChainHeaderReader, parent *types.Header) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
+func (p *Parlia) resolveCurrentValidators(parent *types.Header, parentState KoreonParentStateView) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
 	if !p.chainConfig.IsKoreon() {
 		if parent == nil || parent.Number == nil {
 			return nil, nil, errKoreonRegistryBlockNumber
@@ -35,8 +34,10 @@ func (p *Parlia) resolveCurrentValidators(chain consensus.ChainHeaderReader, par
 	if parent == nil || parent.Number == nil || parent.Number.Sign() < 0 || !parent.Number.IsUint64() {
 		return nil, nil, errKoreonRegistryBlockNumber
 	}
-	parentState, err := openKoreonParentStateView(chain, parent)
-	if err != nil {
+	if parentState == nil || parentState.ParentHash() != parent.Hash() || parentState.ParentNumber() != parent.Number.Uint64() || parentState.StateRoot() != parent.Root {
+		return nil, nil, errKoreonParentStateUnavailable
+	}
+	if err := parentState.Error(); err != nil {
 		return nil, nil, err
 	}
 	profile := p.chainConfig.KoreonConsensus
