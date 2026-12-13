@@ -51,6 +51,11 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, ver
 	if err != nil {
 		return KoreonElectionResult{}, err
 	}
+	// StateDB can record trie/database errors during reads. Check again after
+	// the reader has completed all contract storage/code queries.
+	if err := parent.Error(); err != nil {
+		return KoreonElectionResult{}, err
+	}
 	if snapshot.ParentHash != parentHash || snapshot.ParentNumber != parentNumber {
 		return KoreonElectionResult{}, errKoreonRegistryParentMismatch
 	}
