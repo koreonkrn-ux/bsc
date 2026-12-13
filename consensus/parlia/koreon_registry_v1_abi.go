@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ethereum/go-ethereum/accounts/abi"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 var (
@@ -41,26 +42,26 @@ var (
 )
 
 type koreonRegistryV1ConsensusParameters struct {
-	MinimumSelfBond         *big.Int
-	MinimumTotalEligibleBond *big.Int
-	MaximumCandidates       *big.Int
-	ActiveValidatorLimit    uint16
-	StandbyValidatorLimit   uint16
-	PolicyHash              [32]byte
+	MinimumSelfBond          *big.Int      `abi:"minimumSelfBond"`
+	MinimumTotalEligibleBond *big.Int      `abi:"minimumTotalEligibleBond"`
+	MaximumCandidates        *big.Int      `abi:"maximumCandidates"`
+	ActiveValidatorLimit     uint16        `abi:"activeValidatorLimit"`
+	StandbyValidatorLimit    uint16        `abi:"standbyValidatorLimit"`
+	PolicyHash               common.Hash   `abi:"policyHash"`
 }
 
 type koreonRegistryV1CandidateRecord struct {
-	Operator         [20]byte
-	SignerAddress    [20]byte
-	VotePubkey       []byte
-	VoteProof        []byte
-	SelfBond         *big.Int
-	DelegatedBond    *big.Int
-	ActivationEpoch  uint64
-	ExitScheduled    bool
-	ExitEpoch        uint64
-	Registered       bool
-	Jailed           bool
+	Operator        common.Address `abi:"operator"`
+	SignerAddress   common.Address `abi:"signerAddress"`
+	VotePubkey      []byte         `abi:"votePubkey"`
+	VoteProof       []byte         `abi:"voteProof"`
+	SelfBond        *big.Int       `abi:"selfBond"`
+	DelegatedBond   *big.Int       `abi:"delegatedBond"`
+	ActivationEpoch uint64         `abi:"activationEpoch"`
+	ExitScheduled   bool           `abi:"exitScheduled"`
+	ExitEpoch       uint64         `abi:"exitEpoch"`
+	Registered      bool           `abi:"registered"`
+	Jailed          bool           `abi:"jailed"`
 }
 
 func parseKoreonRegistryV1ABI() (abi.ABI, error) {
