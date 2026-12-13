@@ -32,7 +32,7 @@ func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	engine.ConfigureKoreonValidatorRegistry(reader, verifier)
 
-	validators, voteKeys, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parentHash, 42))
+	validators, voteKeys, err := engine.resolveCurrentValidators(nil, parent, testKoreonParentView(parentHash, 42))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestKoreonParliaResolverRejectsRegistryCodeHashMismatch(t *testing.T) {
 	reader := &fakeKoreonRegistryReader{}
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	engine.ConfigureKoreonValidatorRegistry(reader, &koreonRegistryPOPVerifier{})
-	if _, _, err := engine.resolveCurrentValidators(parent, view); !errors.Is(err, errKoreonRegistryCodeHashMismatch) {
+	if _, _, err := engine.resolveCurrentValidators(nil, parent, view); !errors.Is(err, errKoreonRegistryCodeHashMismatch) {
 		t.Fatalf("expected registry code hash mismatch, got %v", err)
 	}
 	if reader.gotHash != (common.Hash{}) {
@@ -69,7 +69,7 @@ func TestKoreonParliaResolverRejectsRegistryCodeHashMismatch(t *testing.T) {
 func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
-	_, _, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parent.Hash(), 42))
+	_, _, err := engine.resolveCurrentValidators(nil, parent, testKoreonParentView(parent.Hash(), 42))
 	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
 		t.Fatalf("expected missing registry reader error, got %v", err)
 	}
@@ -77,7 +77,7 @@ func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
 
 func TestKoreonParliaResolverRejectsInvalidParentNumber(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
-	_, _, err := engine.resolveCurrentValidators(&types.Header{Number: big.NewInt(-1)}, nil)
+	_, _, err := engine.resolveCurrentValidators(nil, &types.Header{Number: big.NewInt(-1)}, nil)
 	if !errors.Is(err, errKoreonRegistryBlockNumber) {
 		t.Fatalf("expected invalid parent number error, got %v", err)
 	}
@@ -86,7 +86,7 @@ func TestKoreonParliaResolverRejectsInvalidParentNumber(t *testing.T) {
 func TestKoreonParliaResolverRejectsInvalidEpochProfile(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
 	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
-	_, _, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parent.Hash(), 42))
+	_, _, err := engine.resolveCurrentValidators(nil, parent, testKoreonParentView(parent.Hash(), 42))
 	if !errors.Is(err, errKoreonRegistryEpochConfig) {
 		t.Fatalf("expected invalid epoch profile error, got %v", err)
 	}
