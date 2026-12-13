@@ -29,18 +29,25 @@ type KoreonValidatorRegistrySnapshot struct {
 // across nodes and return the raw VotePubkey and VoteProof bytes from that
 // state. AdmissionVerified is untrusted input and is overwritten by resolver.
 type KoreonValidatorRegistrySnapshotReader interface {
-	ReadKoreonValidatorRegistrySnapshot(parentHash common.Hash, parentNumber uint64) (KoreonValidatorRegistrySnapshot, error)
+	ReadKoreonValidatorRegistrySnapshot(parent KoreonParentStateView) (KoreonValidatorRegistrySnapshot, error)
 }
 
 // ResolveKoreonValidatorSet binds registry data to the requested parent
 // identity and a parent-derived epoch, verifies every candidate's IETF BLS POP,
 // and only then runs the deterministic election. The reader cannot choose the
 // epoch used to evaluate activation or exit eligibility.
-func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, verifier KoreonProofOfPossessionVerifier, parentHash common.Hash, parentNumber, expectedEpoch uint64) (KoreonElectionResult, error) {
+func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, verifier KoreonProofOfPossessionVerifier, parent KoreonParentStateView, expectedEpoch uint64) (KoreonElectionResult, error) {
 	if reader == nil {
 		return KoreonElectionResult{}, errKoreonRegistryReaderUnavailable
 	}
-	snapshot, err := reader.ReadKoreonValidatorRegistrySnapshot(parentHash, parentNumber)
+	if parent == nil {
+		return KoreonElectionResult{}, errKoreonParentStateUnavailable
+	}
+	if err := parent.Error(); err != nil {
+		return KoreonElectionResult{}, err
+	}
+	parentHash, parentNumber := parent.ParentHash(), parent.ParentNumber()
+	snapshot, err := reader.ReadKoreonValidatorRegistrySnapshot(parent)
 	if err != nil {
 		return KoreonElectionResult{}, err
 	}
