@@ -688,6 +688,10 @@ type ChainConfig struct {
 	// Koreon marks an explicitly configured Koreon network. It is not inferred from ChainID.
 	Koreon bool `json:"koreon,omitempty"`
 
+	// KoreonConsensus pins consensus-critical Koreon parameters in chain configuration.
+	// It is mandatory whenever Koreon is true; nil must never trigger BNB defaults.
+	KoreonConsensus *KoreonConsensusConfig `json:"koreonConsensus,omitempty"`
+
 	HomesteadBlock *big.Int `json:"homesteadBlock,omitempty"` // Homestead switch block (nil = no fork, 0 = already homestead)
 
 	DAOForkBlock   *big.Int `json:"daoForkBlock,omitempty"`   // TheDAO hard-fork switch block (nil = no fork)
@@ -801,6 +805,73 @@ func (c CliqueConfig) String() string {
 }
 
 // ParliaConfig is the consensus engine configs for proof-of-staked-authority based sealing.
+// KoreonConsensusConfig contains the genesis-pinned parameters that define
+// Koreon's Parlia epoch and snapshot transition rules. Production values must
+// be explicitly selected in the network genesis configuration.
+type KoreonConsensusConfig struct {
+	GenesisBlock                 uint64 `json:"genesisBlock"`
+	EpochLength                  uint64 `json:"epochLength"`
+	BlockIntervalMillis          uint64 `json:"blockIntervalMillis"`
+	TurnLength                   uint64 `json:"turnLength"`
+	SnapshotVersion              uint32 `json:"snapshotVersion"`
+	ValidatorSetActivationOffset uint64 `json:"validatorSetActivationOffset"`
+}
+
+// Validate rejects incomplete or internally inconsistent Koreon consensus
+// parameters. An activation offset of zero is valid and means epoch-start.
+func (c *KoreonConsensusConfig) Validate() error {
+	if c == nil {
+		return errors.New("missing Koreon consensus configuration")
+	}
+	if c.EpochLength == 0 {
+		return errors.New("Koreon epoch length must be greater than zero")
+	}
+	if c.BlockIntervalMillis == 0 {
+		return errors.New("Koreon block interval must be greater than zero")
+	}
+	if c.TurnLength == 0 {
+		return errors.New("Koreon turn length must be greater than zero")
+	}
+	if c.SnapshotVersion == 0 {
+		return errors.New("Koreon snapshot version must be greater than zero")
+	}
+	if c.ValidatorSetActivationOffset >= c.EpochLength {
+		return errors.New("Koreon validator activation offset must be smaller than epoch length")
+	}
+	return nil
+}
+
+// ValidateConsensusProfile ensures a Koreon chain cannot silently inherit
+// incomplete BNB Parlia defaults.
+func (c *ChainConfig) ValidateConsensusProfile() error {
+	if c == nil {
+		return errors.New("missing chain configuration")
+	}
+	if !c.IsKoreon() {
+		if c.KoreonConsensus != nil {
+			return errors.New("Koreon consensus parameters require the Koreon chain profile")
+		}
+		return nil
+	}
+	if !c.IsInBSC() {
+		return errors.New("Koreon profile requires Parlia consensus")
+	}
+	return c.KoreonConsensus.Validate()
+}
+
+// koreonConsensusConfigEqual compares every consensus-critical Koreon field.
+func koreonConsensusConfigEqual(a, b *KoreonConsensusConfig) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.GenesisBlock == b.GenesisBlock &&
+		a.EpochLength == b.EpochLength &&
+		a.BlockIntervalMillis == b.BlockIntervalMillis &&
+		a.TurnLength == b.TurnLength &&
+		a.SnapshotVersion == b.SnapshotVersion &&
+		a.ValidatorSetActivationOffset == b.ValidatorSetActivationOffset
+}
+
 type ParliaConfig struct {
 }
 
@@ -1713,6 +1784,12 @@ func (bc *BlobConfig) validate() error {
 }
 
 func (c *ChainConfig) checkCompatible(newcfg *ChainConfig, headNumber *big.Int, headTimestamp uint64) *ConfigCompatError {
+	// Koreon consensus parameters are genesis-pinned. Any profile or parameter
+	// change requires a chain rewind to genesis; never accept mixed schedules.
+	if c.Koreon != newcfg.Koreon || !koreonConsensusConfigEqual(c.KoreonConsensus, newcfg.KoreonConsensus) {
+		return newBlockCompatError("Koreon consensus configuration", big.NewInt(0), big.NewInt(0))
+	}
+
 	if isForkBlockIncompatible(c.HomesteadBlock, newcfg.HomesteadBlock, headNumber) {
 		return newBlockCompatError("Homestead fork block", c.HomesteadBlock, newcfg.HomesteadBlock)
 	}
