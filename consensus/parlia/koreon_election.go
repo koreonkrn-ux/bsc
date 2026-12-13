@@ -108,7 +108,6 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
 			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
 			candidate.DelegatedBond.BitLen() > 256 ||
-			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) ||
 			(candidate.ExitEpoch != 0 && !(candidate.Retiring || candidate.ExitScheduled)) ||
 			(candidate.Retiring && candidate.ExitEpoch == 0 && !candidate.ExitScheduled) {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
