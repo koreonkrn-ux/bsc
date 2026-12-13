@@ -22,6 +22,8 @@ on:
       - "core/koreon_genesis_profile_test.go"
       - "core/genesis.go"
       - "params/config.go"
+      - "core/systemcontracts/upgrade.go"
+      - "core/systemcontracts/upgrade_test.go"
       - ".github/workflows/koreon-genesis-supply.yml"
   workflow_dispatch:
 
