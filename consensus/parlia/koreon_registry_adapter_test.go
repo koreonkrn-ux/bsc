@@ -138,6 +138,7 @@ func TestResolveKoreonValidatorSetFailsClosedWithoutPOPVerifier(t *testing.T) {
 	if _, err := ResolveKoreonValidatorSet(reader, nil, parentHash, 42); !errors.Is(err, errKoreonAdmissionVerifierUnavailable) {
 		t.Fatalf("expected missing PoP verifier error, got %v", err)
 	}
+}
 
 func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T) {
     parentHash := common.HexToHash("0x1234")
@@ -165,4 +166,3 @@ func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T)
     }
 }
 
-}
