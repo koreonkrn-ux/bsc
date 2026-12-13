@@ -1,6 +1,6 @@
 # Koreon Registry Real EVM / StateDB Tests — Gate 63
 
-Status: IMPLEMENTED IN TEST CODE / CI PENDING / NOT PRODUCTION-WIRED
+Status: CI PASSED / TEST-ONLY BYTECODE / NOT PRODUCTION-WIRED
 
 ## Scope added
 
@@ -18,9 +18,9 @@ The Koreon Genesis Supply Guard workflow path filters were extended to include t
 
 ## Verification state
 
-The code and workflow changes were pushed to `koreon-dev`. Workflow #167 (run ID `49170488564`) was observed in progress after checkout and Go setup; a final CI conclusion has not yet been confirmed.
+Workflow #167 (run ID `49170488564`), job ID `151259902592`, completed successfully. All 25 validation steps passed, including the targeted registry aggregate gas budget tests, the STATICCALL test step (which runs the five real EVM/StateDB tests), core compilation, and the complete `consensus/parlia` package test suite.
 
-Do not treat this gate as passed until the new tests and the complete Parlia suite finish successfully. If CI fails, inspect the exact failing job log and correct the implementation or fixtures before proceeding.
+This confirms the committed test code passes the recorded CI job. It does not certify production deployment or full consensus integration.
 
 ## Limitations
 
