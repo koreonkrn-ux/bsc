@@ -1,6 +1,7 @@
 name: BLS PoP prototype tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - koreon-dev
