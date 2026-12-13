@@ -6,6 +6,8 @@ on:
       - koreon-dev
     paths:
       - "crypto/bls/blst/pop_prototype_test.go"
+      - "crypto/bls/blst/koreon_eip712_vector_test.go"
+      - "crypto/bls/blst/koreon_pop.go"
       - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
       - "core/vm/koreon_bls_precompile_prototype_test.go"
       - "go.mod"
