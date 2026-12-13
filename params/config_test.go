@@ -177,3 +177,64 @@ func TestRulesSeparateKoreonFromBNBNetworkPrecompiles(t *testing.T) {
 		t.Fatal("Koreon must retain Parlia consensus capability")
 	}
 }
+
+
+func validKoreonConsensusConfig() *KoreonConsensusConfig {
+	return &KoreonConsensusConfig{
+		GenesisBlock:                 0,
+		EpochLength:                  100,
+		BlockIntervalMillis:          1000,
+		TurnLength:                   1,
+		SnapshotVersion:              1,
+		ValidatorSetActivationOffset: 0,
+	}
+}
+
+func TestKoreonConsensusConfigValidation(t *testing.T) {
+	valid := validKoreonConsensusConfig()
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid Koreon consensus config rejected: %v", err)
+	}
+	cases := []struct {
+		name string
+		edit func(*KoreonConsensusConfig)
+	}{
+		{"zero epoch length", func(c *KoreonConsensusConfig) { c.EpochLength = 0 }},
+		{"zero block interval", func(c *KoreonConsensusConfig) { c.BlockIntervalMillis = 0 }},
+		{"zero turn length", func(c *KoreonConsensusConfig) { c.TurnLength = 0 }},
+		{"zero snapshot version", func(c *KoreonConsensusConfig) { c.SnapshotVersion = 0 }},
+		{"activation offset outside epoch", func(c *KoreonConsensusConfig) { c.ValidatorSetActivationOffset = c.EpochLength }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := *valid
+			tc.edit(&cfg)
+			require.Error(t, cfg.Validate())
+		})
+	}
+	require.Error(t, (*KoreonConsensusConfig)(nil).Validate())
+}
+
+func TestKoreonConsensusProfileValidation(t *testing.T) {
+	base := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true}
+	require.Error(t, base.ValidateConsensusProfile(), "Koreon must not inherit BNB defaults")
+	base.KoreonConsensus = validKoreonConsensusConfig()
+	require.NoError(t, base.ValidateConsensusProfile())
+	base.Koreon = false
+	require.Error(t, base.ValidateConsensusProfile(), "Koreon parameters without Koreon profile must fail")
+	bnb := &ChainConfig{ChainID: big.NewInt(56), Parlia: &ParliaConfig{}}
+	require.NoError(t, bnb.ValidateConsensusProfile(), "BNB profile remains unaffected")
+}
+
+func TestKoreonConsensusConfigCompatibility(t *testing.T) {
+	stored := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true, KoreonConsensus: validKoreonConsensusConfig()}
+	identical := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true, KoreonConsensus: validKoreonConsensusConfig()}
+	require.Nil(t, stored.CheckCompatible(identical, 1000, 0))
+	changed := *validKoreonConsensusConfig()
+	changed.EpochLength++
+	updated := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true, KoreonConsensus: &changed}
+	err := stored.CheckCompatible(updated, 1000, 0)
+	require.Error(t, err)
+	require.Equal(t, "Koreon consensus configuration", err.What)
+	require.Equal(t, uint64(0), err.RewindToBlock)
+}
