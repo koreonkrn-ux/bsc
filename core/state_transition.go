@@ -37,7 +37,7 @@ import (
 // useBSCSystemAddressForFees keeps the BNB fee accumulator specific to BNB networks.
 // Koreon uses the normal validator coinbase fee path while its own reward policy is developed.
 func useBSCSystemAddressForFees(config *params.ChainConfig) bool {
-	return config != nil && config.IsInBSC() && !config.IsKoreon()
+	return config != nil && config.IsBNBNetwork()
 }
 
 // ExecutionResult includes all output after executing given evm
