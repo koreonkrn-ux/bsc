@@ -1404,7 +1404,7 @@ func (p *Parlia) EstimateGasReservedForSystemTxs(chain consensus.ChainHeaderRead
 			// 	updateValidatorTxGas = uint64(12_160_000)
 			// )
 			// suggestReservedGas := depositTxGas
-			// if header.Difficulty.Cmp(diffInTurn) != 0 {
+			// if !p.chainConfig.IsKoreon() && header.Difficulty.Cmp(diffInTurn) != 0 {
 			// 	snap, err := p.snapshot(chain, header.Number.Uint64()-1, header.ParentHash, nil)
 			// 	if err != nil || !snap.SignRecently(snap.inturnValidator()) {
 			// 		suggestReservedGas += slashTxGas
@@ -1454,7 +1454,7 @@ func (p *Parlia) Finalize(chain consensus.ChainHeaderReader, header *types.Heade
 
 	systemcontracts.TryUpdateBuildInSystemContract(p.chainConfig, header.Number, parent.Time, header.Time, state, false)
 
-	if p.chainConfig.IsOnFeynman(header.Number, parent.Time, header.Time) {
+	if !p.chainConfig.IsKoreon() && p.chainConfig.IsOnFeynman(header.Number, parent.Time, header.Time) {
 		err := p.initializeFeynmanContract(state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer)
 		if err != nil {
 			return fmt.Errorf("init feynman contract failed: %v", err)
@@ -1462,7 +1462,7 @@ func (p *Parlia) Finalize(chain consensus.ChainHeaderReader, header *types.Heade
 	}
 
 	// No block rewards in PoA, so the state remains as is and uncles are dropped
-	if header.Number.Cmp(common.Big1) == 0 {
+	if !p.chainConfig.IsKoreon() && header.Number.Cmp(common.Big1) == 0 {
 		err := p.initContract(state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer)
 		if err != nil {
 			return errors.New("init contract failed")
@@ -1504,19 +1504,21 @@ func (p *Parlia) Finalize(chain consensus.ChainHeaderReader, header *types.Heade
 		intentionalDelayMiningCounter.Inc(1)
 		log.Warn("intentional delay mining detected", "validator", val, "number", header.Number, "hash", header.Hash())
 	}
-	err = p.distributeIncoming(val, state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer)
-	if err != nil {
-		return err
+	if !p.chainConfig.IsKoreon() {
+		err = p.distributeIncoming(val, state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer)
+		if err != nil {
+			return err
+		}
 	}
 
-	if p.chainConfig.IsPlato(header.Number) {
+	if !p.chainConfig.IsKoreon() && p.chainConfig.IsPlato(header.Number) {
 		if err := p.distributeFinalityReward(chain, state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer); err != nil {
 			return err
 		}
 	}
 
 	// update validators every day
-	if p.chainConfig.IsFeynman(header.Number, header.Time) && isBreatheBlock(parent.Time, header.Time) {
+	if !p.chainConfig.IsKoreon() && p.chainConfig.IsFeynman(header.Number, header.Time) && isBreatheBlock(parent.Time, header.Time) {
 		// we should avoid update validators in the Feynman upgrade block
 		if !p.chainConfig.IsOnFeynman(header.Number, parent.Time, header.Time) {
 			if err := p.updateValidatorSetV2(state, header, cx, txs, receipts, systemTxs, usedGas, systemTxImporting, tracer); err != nil {
@@ -1602,12 +1604,13 @@ func (p *Parlia) finalizeAndAssemble(chain consensus.ChainHeaderReader, header *
 		}
 	}
 
-	err := p.distributeIncoming(header.Coinbase, state, header, cx, &body.Transactions, &receipts, nil, &header.GasUsed, mode, tracer)
-	if err != nil {
-		return nil, nil, err
+	if !p.chainConfig.IsKoreon() {
+		if err := p.distributeIncoming(header.Coinbase, state, header, cx, &body.Transactions, &receipts, nil, &header.GasUsed, mode, tracer); err != nil {
+			return nil, nil, err
+		}
 	}
 
-	if p.chainConfig.IsPlato(header.Number) {
+	if !p.chainConfig.IsKoreon() && p.chainConfig.IsPlato(header.Number) {
 		if err := p.distributeFinalityReward(chain, state, header, cx, &body.Transactions, &receipts, nil, &header.GasUsed, mode, tracer); err != nil {
 			return nil, nil, err
 		}
