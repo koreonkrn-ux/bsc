@@ -7,6 +7,9 @@ on:
     paths:
       - "core/koreon_genesis_supply.go"
       - "core/koreon_genesis_supply_test.go"
+      - "core/koreon_genesis_profile_test.go"
+      - "core/genesis.go"
+      - "params/config.go"
       - ".github/workflows/koreon-genesis-supply.yml"
   pull_request:
     branches:
@@ -29,6 +32,8 @@ jobs:
         with:
           go-version: "1.25.x"
       - name: Test Koreon fixed-supply validator
-        run: go test ./core -run "TestValidateKoreonGenesisSupply|TestKoreonGenesisSupplyWeiReturnsCopy" -count=1
+        run: go test ./core -run "TestValidateKoreonGenesisSupply|TestKoreonGenesisSupplyWeiReturnsCopy|TestKoreonGenesisToBlockEnforcesFixedSupply|TestNonKoreonGenesisDoesNotApplyKoreonSupplyRule" -count=1
+      - name: Test params package
+        run: go test ./params -run "^$" -count=1
       - name: Compile core package
         run: go test ./core -run "^$" -count=1
