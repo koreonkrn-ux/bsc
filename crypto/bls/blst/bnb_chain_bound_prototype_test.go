@@ -4,6 +4,7 @@ package blst
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/crypto"
@@ -121,20 +122,23 @@ func TestKoreonBNBChainBoundPrototypeRejectsMalformedInputs(t *testing.T) {
 }
 
 
-// TestKoreonBNBCrossLanguageVectorPrint emits a deterministic wire vector for
-// the Solidity/Foundry parity test. The seed and values are public test fixtures;
-// they must never be used for validator keys.
+// TestKoreonBNBCrossLanguageVectorPrint emits the fixed cross-language encoding
+// vector shared with the Solidity/Foundry test. The repeated-byte key is only
+// an opaque 48-byte encoding fixture; it is not a valid production key.
 func TestKoreonBNBCrossLanguageVectorPrint(t *testing.T) {
-	sk := testSecretKey(0x71)
 	var operator [20]byte
 	operator[19] = 0xa1
 	var chainID [32]byte
 	chainID[31] = 0x42
+	pubkey := bytes.Repeat([]byte{0x11}, 48)
 
-	pubkey := new(blstlib.P1Affine).From(sk).Compress()
 	digest, ok := prototypeBNBProofMessage(operator, pubkey, chainID)
 	if !ok {
 		t.Fatal("failed to construct cross-language test vector")
+	}
+	const expectedDigest = "32eaaa0084faae27eed22a9c8ed2797c349b31f5f9e907db159b5504ac204ade"
+	if got := fmt.Sprintf("%x", digest); got != expectedDigest {
+		t.Fatalf("packed-message digest = %s, want %s", got, expectedDigest)
 	}
 	t.Logf("KOREON_VECTOR_OPERATOR=%x", operator)
 	t.Logf("KOREON_VECTOR_PUBKEY=%x", pubkey)
