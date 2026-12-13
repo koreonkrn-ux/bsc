@@ -70,6 +70,15 @@ func TestIsJenner_BSCOnlyGate(t *testing.T) {
 	if r := bsc.Rules(num, false, activeTime); !r.IsJenner {
 		t.Fatalf("Rules().IsJenner must be true on a Parlia config past the fork time")
 	}
+
+	koreon := newJennerTestConfig()
+	koreon.Koreon = true
+	if koreon.IsJenner(num, activeTime) {
+		t.Fatalf("BNB-only Jenner fork must not activate on Koreon")
+	}
+	if r := koreon.Rules(num, false, activeTime); r.IsJenner {
+		t.Fatalf("Rules().IsJenner must remain false on Koreon")
+	}
 }
 
 func TestLatestFork_Jenner(t *testing.T) {
