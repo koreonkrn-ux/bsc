@@ -410,13 +410,8 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 		if chainConfig.IsKoreon() {
 			profile := chainConfig.KoreonConsensus
 			if isKoreonValidatorSetActivationBlock(number, profile) {
-				var checkpointHeader *types.Header
-				if profile.ValidatorSetActivationOffset == 0 {
-					checkpointHeader = header
-				} else {
-					checkpointHeader = FindAncientHeader(header, profile.ValidatorSetActivationOffset, chain, parents)
-				}
-				if checkpointHeader == nil { return nil, consensus.ErrUnknownAncestor }
+				// The activation header itself carries the newly elected validator set.
+			checkpointHeader := header
 				newValArr, voteAddrs, err := parseValidators(checkpointHeader, chainConfig, profile.EpochLength)
 				if err != nil { return nil, err }
 				if len(newValArr) == 0 { return nil, errors.New("Koreon validator activation produced an empty validator set") }
@@ -548,7 +543,8 @@ func (s *Snapshot) nexValidatorsChangeBlock() uint64 {
 		first := genesis + offset
 		if s.Number < first { return first }
 		withinEpoch := (s.Number-genesis) % s.EpochLength
-		delta := (offset + s.EpochLength - withinEpoch) % s.EpochLength
+		delta := uint64(0)
+		if withinEpoch <= offset { delta = offset-withinEpoch } else { delta = s.EpochLength-(withinEpoch-offset) }
 		if delta == 0 { delta = s.EpochLength }
 		if delta > math.MaxUint64-s.Number { return math.MaxUint64 }
 		return s.Number + delta
