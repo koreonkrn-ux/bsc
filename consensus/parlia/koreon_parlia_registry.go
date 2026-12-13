@@ -5,6 +5,7 @@ import (
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/consensus"
 	"github.com/ethereum/go-ethereum/core/types"
 )
 
@@ -26,7 +27,10 @@ func (p *Parlia) ConfigureKoreonValidatorRegistry(reader KoreonValidatorRegistry
 // parent-state registry snapshot and mandatory BLS PoP admission.
 func (p *Parlia) resolveCurrentValidators(chain consensus.ChainHeaderReader, parent *types.Header) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
 	if !p.chainConfig.IsKoreon() {
-		return p.getCurrentValidators(parentHash, parentNumber)
+		if parent == nil || parent.Number == nil {
+			return nil, nil, errKoreonRegistryBlockNumber
+		}
+		return p.getCurrentValidators(parent.Hash(), new(big.Int).Set(parent.Number))
 	}
 	if parent == nil || parent.Number == nil || parent.Number.Sign() < 0 || !parent.Number.IsUint64() {
 		return nil, nil, errKoreonRegistryBlockNumber
