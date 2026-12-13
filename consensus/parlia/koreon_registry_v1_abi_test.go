@@ -101,6 +101,12 @@ func TestDecodeKoreonRegistryV1ConsensusParameters(t *testing.T) {
 		got.PolicyHash != want.PolicyHash {
 		t.Fatalf("unexpected policy decode: got=%+v err=%v", got, err)
 	}
+	if _, err := decodeKoreonRegistryV1ConsensusParameters(output[:len(output)-1]); err == nil {
+		t.Fatal("consensus parameters decoder accepted truncated ABI data")
+	}
+	if _, err := decodeKoreonRegistryV1ConsensusParameters(append(append([]byte(nil), output...), 0)); err == nil {
+		t.Fatal("consensus parameters decoder accepted trailing ABI data")
+	}
 }
 
 func TestDecodeKoreonRegistryV1CandidateRecord(t *testing.T) {
@@ -139,6 +145,12 @@ func TestDecodeKoreonRegistryV1CandidateRecord(t *testing.T) {
 	}
 	if _, err := decodeKoreonRegistryV1CandidateRecord(output[:len(output)-1]); err == nil {
 		t.Fatal("candidate decoder accepted truncated ABI data")
+	}
+	if _, err := decodeKoreonRegistryV1SnapshotCommitment(make([]byte, 31)); err == nil {
+		t.Fatal("snapshot commitment decoder accepted truncated ABI data")
+	}
+	if _, err := decodeKoreonRegistryV1SnapshotCommitment(make([]byte, 32)); err == nil {
+		t.Fatal("snapshot commitment decoder accepted zero commitment")
 	}
 }
 
