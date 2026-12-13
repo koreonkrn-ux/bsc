@@ -105,6 +105,40 @@ func TestElectKoreonValidatorsRejectsDuplicateOperatorAndZeroVoteKey(t *testing.
 	}
 }
 
+func TestElectKoreonValidatorsHonorsActivationAndExitEpochs(t *testing.T) {
+	future := electionCandidate(1, 1, 11, 100, 0)
+	future.ActivationEpoch = 8
+	exited := electionCandidate(2, 2, 12, 100, 0)
+	exited.ExitEpoch = 7
+	active := electionCandidate(3, 3, 13, 10, 0)
+	active.ActivationEpoch = 5
+	active.ExitEpoch = 9
+
+	config := electionConfig(1, 0, 1, 1)
+	config.CurrentEpoch = 7
+	got, err := ElectKoreonValidators([]KoreonElectionCandidate{future, exited, active}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Active) != 1 || got.Active[0].Signer != active.Signer {
+		t.Fatalf("unexpected validator set at epoch 7: %+v", got)
+	}
+
+	config.CurrentEpoch = 9
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{future, exited, active}, config); !errors.Is(err, errKoreonElectionInsufficientCandidates) {
+		t.Fatalf("expected scheduled exit to remove candidate at epoch 9, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsRejectsInvalidLifecycleRange(t *testing.T) {
+	candidate := electionCandidate(1, 1, 11, 10, 0)
+	candidate.ActivationEpoch = 9
+	candidate.ExitEpoch = 9
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected invalid lifecycle range rejection, got %v", err)
+	}
+}
+
 func TestElectKoreonValidatorsRejectsStakeOutsideUint256(t *testing.T) {
 	candidate := electionCandidate(1, 1, 11, 10, 0)
 	candidate.SelfBond = new(big.Int).Lsh(big.NewInt(1), 256)
