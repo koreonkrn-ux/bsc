@@ -48,6 +48,8 @@ import (
 	"github.com/ethereum/go-ethereum/trie"
 )
 
+var errKoreonValidatorRegistryUnavailable = errors.New("koreon validator registry adapter is not configured")
+
 const (
 	inMemorySnapshots  = 1280  // Number of recent snapshots to keep in memory; a buffer exceeding the EpochLength
 	inMemorySignatures = 4096  // Number of recent block signatures to keep in memory
@@ -1965,6 +1967,11 @@ func (p *Parlia) Close() error {
 
 // getCurrentValidators get current validators
 func (p *Parlia) getCurrentValidators(blockHash common.Hash, blockNum *big.Int) ([]common.Address, map[common.Address]*types.BLSPublicKey, error) {
+	// Never query the inherited BNB ValidatorContract for a Koreon chain.
+	// Koreon validator admission/election must supply its own canonical adapter.
+	if p.chainConfig.IsKoreon() {
+		return nil, nil, errKoreonValidatorRegistryUnavailable
+	}
 	// block
 	blockNr := rpc.BlockNumberOrHashWithHash(blockHash, false)
 
