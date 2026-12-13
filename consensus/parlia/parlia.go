@@ -848,13 +848,18 @@ func (p *Parlia) snapshot(chain consensus.ChainHeaderReader, number uint64, hash
 		// 		maxwellEpochLength = 1000 && turnLength = 16
 		// So just select block number like 1200, 2200, 3200, we can always get the right validators from `number - 200`
 		offset := uint64(200)
-		if number == 0 || (number%maxwellEpochLength == offset && (len(headers) > int(params.FullImmutabilityThreshold))) {
+		if number == 0 || (!p.chainConfig.IsKoreon() && number%maxwellEpochLength == offset && (len(headers) > int(params.FullImmutabilityThreshold))) {
 			var (
 				checkpoint    *types.Header
 				blockHash     common.Hash
 				blockInterval = defaultBlockInterval
 				epochLength   = defaultEpochLength
 			)
+			if p.chainConfig.IsKoreon() {
+				profile := p.chainConfig.KoreonConsensus
+				blockInterval = profile.BlockIntervalMillis
+				epochLength = profile.EpochLength
+			}
 			if number == 0 {
 				checkpoint = chain.GetHeaderByNumber(0)
 				if checkpoint != nil {
@@ -895,12 +900,14 @@ func (p *Parlia) snapshot(chain consensus.ChainHeaderReader, number uint64, hash
 				snap = newSnapshot(p.config, p.signatures, number, blockHash, validators, voteAddrs, p.ethAPI, p.chainConfig)
 
 				// get turnLength from headers and use that for new turnLength
-				turnLength, err := parseTurnLength(checkpoint, p.chainConfig, epochLength)
-				if err != nil {
-					return nil, err
-				}
-				if turnLength != nil {
-					snap.TurnLength = *turnLength
+				if !p.chainConfig.IsKoreon() {
+					turnLength, err := parseTurnLength(checkpoint, p.chainConfig, epochLength)
+					if err != nil {
+						return nil, err
+					}
+					if turnLength != nil {
+						snap.TurnLength = *turnLength
+					}
 				}
 				snap.BlockInterval = blockInterval
 				snap.EpochLength = epochLength
