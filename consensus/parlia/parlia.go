@@ -401,13 +401,13 @@ func getValidatorBytesFromHeader(header *types.Header, chainConfig *params.Chain
 	}
 
 	if !chainConfig.IsLuban(header.Number) {
-		if header.Number.Uint64()%epochLength == 0 && (len(header.Extra)-extraSeal-extraVanity)%validatorBytesLengthBeforeLuban != 0 {
+		if isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) && (len(header.Extra)-extraSeal-extraVanity)%validatorBytesLengthBeforeLuban != 0 {
 			return nil
 		}
 		return header.Extra[extraVanity : len(header.Extra)-extraSeal]
 	}
 
-	if header.Number.Uint64()%epochLength != 0 {
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		return nil
 	}
 	num := int(header.Extra[extraVanity])
@@ -434,7 +434,7 @@ func getVoteAttestationFromHeader(header *types.Header, chainConfig *params.Chai
 	}
 
 	var attestationBytes []byte
-	if header.Number.Uint64()%epochLength != 0 {
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		attestationBytes = header.Extra[extraVanity : len(header.Extra)-extraSeal]
 	} else {
 		num := int(header.Extra[extraVanity])
@@ -629,7 +629,7 @@ func (p *Parlia) VerifyUnsealedHeader(chain consensus.ChainHeaderReader, header 
 	}
 	// Ensure that the extra-data contains a signer list on checkpoint, but none otherwise
 	signersBytes := getValidatorBytesFromHeader(header, p.chainConfig, epochLength)
-	isEpoch := number%epochLength == 0
+	isEpoch := isEpochStartForConfig(number, p.chainConfig, epochLength)
 	if !isEpoch && len(signersBytes) != 0 {
 		return errExtraValidators
 	}
@@ -1028,7 +1028,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 	if err != nil {
 		return err
 	}
-	if header.Number.Uint64()%epochLength != 0 {
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1064,7 +1064,7 @@ func (p *Parlia) prepareTurnLength(chain consensus.ChainHeaderReader, header *ty
 	if err != nil {
 		return err
 	}
-	if header.Number.Uint64()%epochLength != 0 ||
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) ||
 		!p.chainConfig.IsBohr(header.Number, header.Time) {
 		return nil
 	}
@@ -1258,7 +1258,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 	if err != nil {
 		return err
 	}
-	if header.Number.Uint64()%epochLength != 0 {
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) {
 		return nil
 	}
 
@@ -1303,7 +1303,7 @@ func (p *Parlia) verifyTurnLength(chain consensus.ChainHeaderReader, header *typ
 	if err != nil {
 		return err
 	}
-	if header.Number.Uint64()%epochLength != 0 ||
+	if !isEpochStartForConfig(header.Number.Uint64(), chainConfig, epochLength) ||
 		!p.chainConfig.IsBohr(header.Number, header.Time) {
 		return nil
 	}
