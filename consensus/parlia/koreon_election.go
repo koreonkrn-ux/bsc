@@ -30,6 +30,8 @@ type KoreonElectionCandidate struct {
 	AdmissionVerified bool
 	Jailed            bool
 	Retiring          bool
+	ActivationEpoch   uint64
+	ExitEpoch         uint64 // zero means no scheduled exit
 }
 
 // KoreonElectionConfig contains protocol parameters. No economic defaults are
@@ -39,6 +41,7 @@ type KoreonElectionConfig struct {
 	StandbyCount     int
 	MinimumSelfBond  *big.Int
 	MinimumTotalBond *big.Int
+	CurrentEpoch     uint64
 }
 
 // KoreonElectionResult is ordered by stake descending, then signer ascending.
@@ -93,7 +96,8 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 			len(candidate.VotePubkey) != 48 || candidate.SelfBond == nil ||
 			candidate.DelegatedBond == nil || candidate.SelfBond.Sign() < 0 ||
 			candidate.DelegatedBond.Sign() < 0 || candidate.SelfBond.BitLen() > 256 ||
-			candidate.DelegatedBond.BitLen() > 256 {
+			candidate.DelegatedBond.BitLen() > 256 ||
+			(candidate.ExitEpoch != 0 && candidate.ExitEpoch <= candidate.ActivationEpoch) {
 			return KoreonElectionResult{}, errKoreonElectionInvalidCandidate
 		}
 
@@ -116,6 +120,8 @@ func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonEl
 		seenVoteKeys[voteKey] = struct{}{}
 
 		if !candidate.AdmissionVerified || candidate.Jailed || candidate.Retiring ||
+			candidate.ActivationEpoch > config.CurrentEpoch ||
+			(candidate.ExitEpoch != 0 && config.CurrentEpoch >= candidate.ExitEpoch) ||
 			candidate.SelfBond.Cmp(config.MinimumSelfBond) < 0 ||
 			electionBond(candidate).Cmp(config.MinimumTotalBond) < 0 {
 			continue
