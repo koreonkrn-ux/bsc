@@ -2,6 +2,7 @@ package parlia
 
 import (
 	"errors"
+	"math/big"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -26,7 +27,7 @@ func (s *fakeKoreonReadOnlyState) Error() error { return s.err }
 
 func TestKoreonParentStateViewBindsExactParentIdentity(t *testing.T) {
 	parent := &types.Header{
-		Number:  common.BigToHash(common.Big1).Big(),
+		Number:  big.NewInt(42),
 		Root:    common.HexToHash("0x123456"),
 		ParentHash: common.HexToHash("0xabcd"),
 	}
@@ -67,7 +68,7 @@ func TestOpenKoreonParentStateViewFailsClosed(t *testing.T) {
 	if _, err := openKoreonParentStateView(nil, nil); !errors.Is(err, errKoreonParentHeaderMissing) {
 		t.Fatalf("expected missing parent error, got %v", err)
 	}
-	parent := &types.Header{Number: common.Big1}
+	parent := &types.Header{Number: big.NewInt(1)}
 	if _, err := openKoreonParentStateView(struct{}{}, parent); !errors.Is(err, errKoreonParentStateUnavailable) {
 		t.Fatalf("expected unavailable state provider error, got %v", err)
 	}
