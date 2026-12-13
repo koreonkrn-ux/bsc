@@ -26,6 +26,8 @@ on:
       - "consensus/parlia/koreon_parent_state.go"
       - "consensus/parlia/koreon_parent_state_test.go"
       - "consensus/parlia/koreon_epoch_encoding.go"
+      - "consensus/parlia/koreon_epoch.go"
+      - "consensus/parlia/koreon_epoch_test.go"
       - "consensus/parlia/koreon_epoch_encoding_test.go"
       - "consensus/parlia/parlia_test.go"
       - "core/systemcontracts/upgrade.go"
@@ -52,6 +54,8 @@ on:
       - "consensus/parlia/koreon_parent_state.go"
       - "consensus/parlia/koreon_parent_state_test.go"
       - "consensus/parlia/koreon_epoch_encoding.go"
+      - "consensus/parlia/koreon_epoch.go"
+      - "consensus/parlia/koreon_epoch_test.go"
       - "consensus/parlia/koreon_epoch_encoding_test.go"
       - "consensus/parlia/parlia_test.go"
       - "core/systemcontracts/upgrade.go"
@@ -96,6 +100,8 @@ jobs:
         run: go test ./consensus/parlia -run "^Test(KoreonParentStateView|OpenKoreonParentStateView)" -count=1
       - name: Test Koreon Parlia epoch validator encoding
         run: go test ./consensus/parlia -run "^(TestBuildKoreonParliaValidatorSet|TestEncodeKoreonParliaEpochValidatorBytes)" -count=1
+      - name: Test Koreon epoch schedule boundaries
+        run: go test ./consensus/parlia -run "^TestKoreonEpochSchedule" -count=1
       - name: Test Koreon validator registry isolation
         run: go test ./consensus/parlia -run "TestKoreonDoesNotQueryBNBValidatorRegistry" -count=1
       - name: Test Koreon Parlia system-transaction isolation
