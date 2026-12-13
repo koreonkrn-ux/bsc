@@ -86,10 +86,10 @@ No code implementation or consensus wiring is claimed by this audit update.
 
 The following code pieces are now present on `koreon-dev`:
 
-- `KoreonConsensusConfig.RegistrySnapshotGasLimit` is serialized as `registrySnapshotGasLimit`, required to be nonzero, and included in consensus-config equality/compatibility.
-- `koreonRegistrySnapshotGasBudget` is initialized from a validated `KoreonConsensusConfig`; it provides a shared remaining allowance, caps each call at the lesser of 2,000,000 and the remaining aggregate amount, and rejects exhausted or inconsistent budgets.
+- `KoreonConsensusConfig.RegistrySnapshotGasLimit` is serialized as `registrySnapshotGasLimit`, required to be nonzero, included in consensus-config equality/compatibility, and covered by a JSON round-trip test.
+- `koreonRegistrySnapshotGasBudget` is initialized from a validated `KoreonConsensusConfig`; it retains the profile limit to prevent cross-profile reuse, provides a shared remaining allowance, caps each call at the lesser of 2,000,000 and the remaining aggregate amount, and rejects exhausted or inconsistent budgets.
 - `executeKoreonRegistryStaticCall` now requires the shared budget, uses the per-call allowance, and charges the actual regular-gas difference from the VM-returned budget.
 - The current execution path fails closed if the VM returns nonzero state gas, because the initial budget sets state gas to zero and no Koreon state-gas policy has been selected.
 - Unit tests cover actual regular-gas charging, last-call capping, exhaustion, invalid returned gas, unexpected state gas, and invalid profiles.
 
-This is still not a complete registry snapshot reader: no production caller yet creates one budget and shares it across the schema, policy, count, candidate, and commitment queries. The current tests are unit-level accounting tests; real StateDB/EVM execution tests and CI confirmation remain required. No benchmark against deployed V1 registry bytecode has been recorded, so the fixture value is not a testnet or mainnet parameter.
+This is still not a complete registry snapshot reader: no production caller yet creates one budget and shares it across the schema, policy, count, candidate, and commitment queries. The current tests are unit-level accounting and STATICCALL guard tests; real StateDB/EVM execution tests and CI confirmation remain required. A full Parlia package test has also been added to the CI workflow. No benchmark against deployed V1 registry bytecode has been recorded, so the fixture value is not a testnet or mainnet parameter.
