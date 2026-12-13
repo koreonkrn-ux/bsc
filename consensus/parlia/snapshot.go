@@ -426,10 +426,12 @@ func (s *Snapshot) apply(headers []*types.Header, chain consensus.ChainHeaderRea
 				for val := range newVals { ordered = append(ordered, val) }
 				sort.Sort(validatorsAscending(ordered))
 				for idx, val := range ordered { newVals[val].Index = idx + 1 }
+				oldRecentWindow := snap.minerHistoryCheckLen() + 1
 				snap.Validators = newVals
-				// Keep the activation block's signer in recent history; it was
-				// authorized by the outgoing set and must remain replay-protected.
-				snap.Recents = map[uint64]common.Address{number: validator}
+				newRecentWindow := snap.minerHistoryCheckLen() + 1
+				// Preserve recent signer history across the set transition. Only
+				// prune entries when the new validator set requires a shorter window.
+				pruneKoreonRecentSigners(snap.Recents, number, oldRecentWindow, newRecentWindow)
 				for block := range snap.RecentForkHashes {
 					if number-block >= snap.versionHistoryCheckLen() { delete(snap.RecentForkHashes, block) }
 				}
@@ -614,6 +616,17 @@ func (s *Snapshot) indexOfVal(validator common.Address) int {
 		}
 	}
 	return -1
+}
+
+
+// pruneKoreonRecentSigners preserves replay protection across validator-set
+// changes, pruning only when the new set has a shorter recent-signing window.
+func pruneKoreonRecentSigners(recents map[uint64]common.Address, currentNumber, oldWindow, newWindow uint64) {
+	if newWindow >= oldWindow || currentNumber < newWindow { return }
+	oldestAllowed := currentNumber - newWindow
+	for block := range recents {
+		if block <= oldestAllowed { delete(recents, block) }
+	}
 }
 
 func parseValidators(header *types.Header, chainConfig *params.ChainConfig, epochLength uint64) ([]common.Address, []types.BLSPublicKey, error) {
