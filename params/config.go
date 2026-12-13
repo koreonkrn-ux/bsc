@@ -685,6 +685,9 @@ var NetworkNames = map[string]string{
 type ChainConfig struct {
 	ChainID *big.Int `json:"chainId"` // chainId identifies the current chain and is used for replay protection
 
+	// Koreon marks an explicitly configured Koreon network. It is not inferred from ChainID.
+	Koreon bool `json:"koreon,omitempty"`
+
 	HomesteadBlock *big.Int `json:"homesteadBlock,omitempty"` // Homestead switch block (nil = no fork, 0 = already homestead)
 
 	DAOForkBlock   *big.Int `json:"daoForkBlock,omitempty"`   // TheDAO hard-fork switch block (nil = no fork)
@@ -830,6 +833,11 @@ func (c *ChainConfig) Description() string {
 }
 
 // String implements the fmt.Stringer interface.
+// IsKoreon reports whether this configuration explicitly selects the Koreon protocol profile.
+func (c *ChainConfig) IsKoreon() bool {
+	return c != nil && c.Koreon
+}
+
 func (c *ChainConfig) String() string {
 	var engine interface{}
 
