@@ -25,6 +25,16 @@ func TestKoreonParentGetHashFnUsesExactParentAncestry(t *testing.T) {
 	if got := getHash(11); got != (common.Hash{}) { t.Fatalf("future block hash must be zero, got %s", got) }
 }
 
+func TestKoreonParentGetHashFnFailsClosedWhenTargetHeaderIsMissing(t *testing.T) {
+	parent := &types.Header{Number: big.NewInt(10), ParentHash: common.HexToHash("0x99")}
+	getHash := koreonParentGetHashFn(parent, func(common.Hash, uint64) *types.Header {
+		return nil
+	})
+	if got := getHash(9); got != (common.Hash{}) {
+		t.Fatalf("missing target header returned nonzero hash %s", got)
+	}
+}
+
 func TestKoreonParentGetHashFnFailsClosedOnBrokenAncestry(t *testing.T) {
 	parent := &types.Header{Number: big.NewInt(10), ParentHash: common.HexToHash("0x99")}
 	getHash := koreonParentGetHashFn(parent, func(common.Hash, uint64) *types.Header {
