@@ -235,7 +235,7 @@ func newKoreonRegistryV1ReaderEVMFixture(
 	}
 	canonical.SetCode(registry, code, tracing.CodeChangeUnspecified)
 	for key, value := range candidateStorage {
-		canonical.SetState(registry, key, value, tracing.StateChangeUnspecified)
+		canonical.SetState(registry, key, value)
 	}
 	root := canonical.IntermediateRoot(false)
 	parent := &types.Header{
