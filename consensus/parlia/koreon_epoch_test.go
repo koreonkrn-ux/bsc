@@ -1,12 +1,12 @@
 package parlia
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/rawdb"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/params"
 )
@@ -198,16 +198,13 @@ func TestKoreonSnapshotPersistenceRoundTripPreservesConsensusAndRecentState(t *t
 	snap.RecentForkHashes[116] = "aabbcc"
 	snap.Attestation = &types.VoteData{SourceNumber: 110, SourceHash: common.HexToHash("0x1111"), TargetNumber: 116, TargetHash: common.HexToHash("0x2222")}
 
-	encoded, err := json.Marshal(snap)
+	db := rawdb.NewMemoryDatabase()
+	if err := snap.store(db); err != nil {
+		t.Fatalf("store snapshot in database: %v", err)
+	}
+	restored, err := loadSnapshot(nil, nil, db, snap.Hash, nil, chain)
 	if err != nil {
-		t.Fatalf("marshal snapshot: %v", err)
-	}
-	var restored Snapshot
-	if err := json.Unmarshal(encoded, &restored); err != nil {
-		t.Fatalf("unmarshal snapshot: %v", err)
-	}
-	if err := validateSnapshotProfile(&restored, chain); err != nil {
-		t.Fatalf("persisted snapshot rejected by matching Koreon profile: %v", err)
+		t.Fatalf("load persisted snapshot through Parlia loader: %v", err)
 	}
 	if restored.Number != snap.Number || restored.Hash != snap.Hash {
 		t.Fatalf("snapshot identity changed: number/hash=%d/%s want %d/%s", restored.Number, restored.Hash, snap.Number, snap.Hash)
