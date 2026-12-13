@@ -524,6 +524,13 @@ func (g *Genesis) IsUBT() bool {
 
 // ToBlock returns the genesis block according to genesis specification.
 func (g *Genesis) ToBlock() *types.Block {
+	// Keep the generic hashAlloc path network-agnostic. Koreon validates the
+	// allocation here, before the state root is calculated.
+	if g.Config != nil && g.Config.IsKoreon() {
+		if err := ValidateKoreonGenesisSupply(g.Alloc); err != nil {
+			panic(err)
+		}
+	}
 	root, err := hashAlloc(&g.Alloc, g.IsUBT())
 	if err != nil {
 		panic(err)
@@ -630,6 +637,13 @@ func (g *Genesis) Commit(db ethdb.Database, triedb *triedb.Database, tracer *tra
 	}
 	if err := config.CheckConfigForkOrder(); err != nil {
 		return nil, err
+	}
+	// Apply the fixed native-supply invariant only to explicitly marked
+	// Koreon genesis configurations, never to Ethereum/BSC or generic devnets.
+	if config.IsKoreon() {
+		if err := ValidateKoreonGenesisSupply(g.Alloc); err != nil {
+			return nil, err
+		}
 	}
 	if config.Clique != nil && len(g.ExtraData) < 32+crypto.SignatureLength {
 		return nil, errors.New("can't start clique chain without signers")
