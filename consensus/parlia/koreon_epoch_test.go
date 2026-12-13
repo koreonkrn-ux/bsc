@@ -131,3 +131,15 @@ func TestKoreonSnapshotProfileValidationFailsClosed(t *testing.T) {
 	}
 	for _,tc:=range cases { t.Run(tc.name,func(t *testing.T){ candidate:=*snap;tc.mutate(&candidate);if err:=validateSnapshotProfile(&candidate,chain);err==nil{t.Fatal("incompatible snapshot accepted")} }) }
 }
+
+func TestKoreonSnapshotNextValidatorChangeUsesActivationOffset(t *testing.T) {
+	snap := &Snapshot{Number:101,EpochLength:10,KoreonSnapshotVersion:1,KoreonGenesisBlock:100,KoreonActivationOffset:3}
+	if got:=snap.nexValidatorsChangeBlock(); got!=103 { t.Fatalf("next activation=%d want 103",got) }
+	snap.Number=103
+	if got:=snap.nexValidatorsChangeBlock(); got!=113 { t.Fatalf("next activation after transition=%d want 113",got) }
+	snap.Number=99
+	if got:=snap.nexValidatorsChangeBlock(); got!=103 { t.Fatalf("pre-anchor next activation=%d want 103",got) }
+	snap.KoreonActivationOffset=0
+	snap.Number=110
+	if got:=snap.nexValidatorsChangeBlock(); got!=120 { t.Fatalf("zero-offset next activation=%d want 120",got) }
+}
