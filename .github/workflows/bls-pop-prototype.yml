@@ -52,4 +52,8 @@ jobs:
       - name: Run isolated BLS ownership-proof prototype tests
         run: |
           go test -v ./crypto/bls/blst -run '^TestKoreon' -count=1
+          go test -race ./crypto/bls/blst -run '^TestKoreon' -count=1
+          go test ./crypto/bls/blst -run '^
+ -fuzz '^FuzzVerifyKoreonProofOfPossession
+ -fuzztime=10s
           go test ./core/vm -run '^TestKoreonBLSPrecompile' -count=1
