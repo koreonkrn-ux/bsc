@@ -44,6 +44,7 @@ func TestKoreonRegistryStaticCallRejectsMismatchedParentView(t *testing.T) {
 	pinnedHash := common.HexToHash("0x1234")
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{KoreonConsensus: &params.KoreonConsensusConfig{
 		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: pinnedHash,
+		RegistrySnapshotGasLimit: 3_000_000,
 	}}}
 	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
 		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
@@ -105,6 +106,7 @@ func TestKoreonRegistryStaticCallRejectsUnpinnedRegistryCodeHash(t *testing.T) {
 		KoreonConsensus: &params.KoreonConsensusConfig{
 			ValidatorRegistryAddress: registry,
 			ValidatorRegistryCodeHash: pinnedHash,
+			RegistrySnapshotGasLimit: 3_000_000,
 		},
 	}}
 	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
