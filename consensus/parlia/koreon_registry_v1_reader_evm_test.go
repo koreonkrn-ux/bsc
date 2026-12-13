@@ -373,3 +373,98 @@ func TestKoreonRegistryV1ReaderRejectsUnsupportedSchemaVersion(t *testing.T) {
 		t.Fatalf("expected unsupported schema rejection, got %v", err)
 	}
 }
+
+
+// measureKoreonRegistryV1RuntimeSnapshotGas measures the aggregate EVM gas
+// consumed by the exact bounded STATICCALL sequence used by the V1 reader.
+// It uses the deterministic StateDB-backed test runtime, not a production
+// registry deployment.
+func measureKoreonRegistryV1RuntimeSnapshotGas(
+	reader *KoreonValidatorRegistryV1Reader,
+	parent KoreonParentStateView,
+	candidateCount int,
+) (uint64, error) {
+	if reader == nil || reader.chain == nil || parent == nil {
+		return 0, errKoreonRegistryV1ReaderContext
+	}
+	profile := reader.chain.Config().KoreonConsensus
+	budget, err := newKoreonRegistrySnapshotGasBudget(profile)
+	if err != nil {
+		return 0, err
+	}
+	header := reader.chain.GetHeader(parent.ParentHash(), parent.ParentNumber())
+	if header == nil {
+		return 0, errKoreonStaticCallContext
+	}
+	call := func(method string, index uint64) error {
+		input, packErr := packKoreonRegistryV1Call(method, index)
+		if packErr != nil {
+			return packErr
+		}
+		_, callErr := executeKoreonRegistryStaticCall(
+			reader.chain, header, parent, budget, profile.ValidatorRegistryAddress, input,
+		)
+		return callErr
+	}
+	for _, method := range []string{"consensusSchemaVersion", "consensusParameters", "candidateCount"} {
+		if err := call(method, 0); err != nil {
+			return 0, err
+		}
+	}
+	for i := 0; i < candidateCount; i++ {
+		if err := call("candidateAt", uint64(i)); err != nil {
+			return 0, err
+		}
+	}
+	if err := call("snapshotCommitment", 0); err != nil {
+		return 0, err
+	}
+	return profile.RegistrySnapshotGasLimit - budget.remainingGas(), nil
+}
+
+func TestKoreonRegistryV1RuntimeGasAtEmptyTypicalAndMaximumPopulations(t *testing.T) {
+	for _, population := range []int{0, 21, 256} {
+		t.Run(fmt.Sprintf("candidates_%d", population), func(t *testing.T) {
+			policy, _ := registryV1CommitmentFixture()
+			policy.MaximumCandidates = big.NewInt(256)
+			policy.ActiveValidatorLimit = 21
+			policy.StandbyValidatorLimit = 10
+			policy.PolicyHash = common.Hash{}
+			policy.PolicyHash, _ = computeKoreonRegistryV1PolicyHash(policy)
+
+			records := make([]koreonRegistryV1CandidateRecord, population)
+			for i := range records {
+				pubkey := make([]byte, 48)
+				pubkey[0] = byte((i + 1) >> 8)
+				pubkey[1] = byte(i + 1)
+				proof := make([]byte, 96)
+				for j := range proof {
+					proof[j] = byte(i + j + 1)
+				}
+				records[i] = koreonRegistryV1CandidateRecord{
+					Operator: common.BigToAddress(big.NewInt(int64(i + 1))),
+					SignerAddress: common.BigToAddress(big.NewInt(int64(i + 1001))),
+					VotePubkey: pubkey,
+					VoteProof: proof,
+					SelfBond: big.NewInt(100),
+					DelegatedBond: big.NewInt(200),
+					Registered: true,
+				}
+			}
+			reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+				t, policy, records, nil, nil, koreonRegistryV1SchemaVersion, 30_000_000,
+			)
+			if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != nil {
+				t.Fatalf("read %d-candidate snapshot: %v", population, err)
+			}
+			used, err := measureKoreonRegistryV1RuntimeSnapshotGas(reader, parent, population)
+			if err != nil {
+				t.Fatalf("measure %d-candidate runtime gas: %v", population, err)
+			}
+			if used == 0 || used > reader.chain.Config().KoreonConsensus.RegistrySnapshotGasLimit {
+				t.Fatalf("unexpected aggregate runtime gas: %d", used)
+			}
+			t.Logf("StateDB-backed test runtime: candidates=%d aggregate_STATICCALL_gas=%d", population, used)
+		})
+	}
+}
