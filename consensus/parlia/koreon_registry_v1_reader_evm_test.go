@@ -1,6 +1,7 @@
 package parlia
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"testing"
@@ -362,6 +363,16 @@ func TestKoreonRegistryV1ReaderRejectsCommitmentMismatch(t *testing.T) {
 	)
 	if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); err != errKoreonRegistryV1CommitmentMismatch {
 		t.Fatalf("expected commitment mismatch rejection, got %v", err)
+	}
+}
+
+func TestKoreonRegistryV1ReaderRejectsAggregateGasExhaustion(t *testing.T) {
+	policy, records := registryV1CommitmentFixture()
+	reader, parent, _ := newKoreonRegistryV1ReaderEVMFixture(
+		t, policy, records, nil, nil, koreonRegistryV1SchemaVersion, 1,
+	)
+	if _, err := reader.ReadKoreonValidatorRegistrySnapshot(parent); !errors.Is(err, errKoreonStaticCallFailed) {
+		t.Fatalf("expected bounded STATICCALL gas exhaustion rejection, got %v", err)
 	}
 }
 
