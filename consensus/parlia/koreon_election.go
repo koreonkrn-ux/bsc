@@ -42,7 +42,7 @@ type KoreonElectionCandidate struct {
 type KoreonElectionConfig struct {
 	ActiveCount      int
 	StandbyCount     int
-	MaximumCandidates int
+	MaximumCandidates uint64
 	MinimumSelfBond  *big.Int
 	MinimumTotalBond *big.Int
 	CurrentEpoch     uint64
@@ -79,14 +79,14 @@ func electionBond(candidate KoreonElectionCandidate) *big.Int {
 // verification or read chain state. The caller must supply candidates and
 // parameters derived from the same canonical parent state.
 func ElectKoreonValidators(candidates []KoreonElectionCandidate, config KoreonElectionConfig) (KoreonElectionResult, error) {
-	if config.ActiveCount <= 0 || config.StandbyCount < 0 || config.MaximumCandidates <= 0 ||
+	if config.ActiveCount <= 0 || config.StandbyCount < 0 || config.MaximumCandidates == 0 ||
 		config.MinimumSelfBond == nil || config.MinimumTotalBond == nil ||
 		config.MinimumSelfBond.Sign() < 0 || config.MinimumTotalBond.Sign() < 0 {
 		return KoreonElectionResult{}, errKoreonElectionInvalidConfig
 	}
 	// Bound the candidate population before allocating maps or iterating over
 	// registry data. The maximum is an explicit chain-profile parameter.
-	if len(candidates) > config.MaximumCandidates {
+	if uint64(len(candidates)) > config.MaximumCandidates {
 		return KoreonElectionResult{}, errKoreonElectionCandidateLimitExceeded
 	}
 	// Bound counts before addition/allocation to avoid integer overflow and
