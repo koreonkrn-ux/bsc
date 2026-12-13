@@ -131,3 +131,56 @@ func decodeKoreonRegistryV1CandidateCount(output []byte) (*big.Int, error) {
 	}
 	return new(big.Int).Set(count), nil
 }
+
+
+func decodeKoreonRegistryV1ConsensusParameters(output []byte) (koreonRegistryV1ConsensusParameters, error) {
+	values, err := unpackKoreonRegistryV1Output("consensusParameters", output)
+	if err != nil {
+		return koreonRegistryV1ConsensusParameters{}, err
+	}
+	policy, ok := abi.ConvertType(values[0], new(koreonRegistryV1ConsensusParameters)).(*koreonRegistryV1ConsensusParameters)
+	if !ok || policy.MinimumSelfBond == nil || policy.MinimumTotalEligibleBond == nil ||
+		policy.MaximumCandidates == nil || policy.MinimumSelfBond.Sign() < 0 ||
+		policy.MinimumTotalEligibleBond.Sign() < 0 || policy.MaximumCandidates.Sign() < 0 ||
+		policy.MinimumSelfBond.BitLen() > 256 || policy.MinimumTotalEligibleBond.BitLen() > 256 ||
+		policy.MaximumCandidates.BitLen() > 256 {
+		return koreonRegistryV1ConsensusParameters{}, errKoreonRegistryV1ABI
+	}
+	policy.MinimumSelfBond = new(big.Int).Set(policy.MinimumSelfBond)
+	policy.MinimumTotalEligibleBond = new(big.Int).Set(policy.MinimumTotalEligibleBond)
+	policy.MaximumCandidates = new(big.Int).Set(policy.MaximumCandidates)
+	return *policy, nil
+}
+
+func decodeKoreonRegistryV1CandidateRecord(output []byte) (koreonRegistryV1CandidateRecord, error) {
+	values, err := unpackKoreonRegistryV1Output("candidateAt", output)
+	if err != nil {
+		return koreonRegistryV1CandidateRecord{}, err
+	}
+	record, ok := abi.ConvertType(values[0], new(koreonRegistryV1CandidateRecord)).(*koreonRegistryV1CandidateRecord)
+	if !ok || record.SelfBond == nil || record.DelegatedBond == nil ||
+		record.SelfBond.Sign() < 0 || record.DelegatedBond.Sign() < 0 ||
+		record.SelfBond.BitLen() > 256 || record.DelegatedBond.BitLen() > 256 ||
+		len(record.VotePubkey) != 48 || len(record.VoteProof) != 96 ||
+		record.Operator == (common.Address{}) || record.SignerAddress == (common.Address{}) ||
+		(!record.ExitScheduled && record.ExitEpoch != 0) || !record.Registered {
+		return koreonRegistryV1CandidateRecord{}, errKoreonRegistryV1ABI
+	}
+	record.VotePubkey = append([]byte(nil), record.VotePubkey...)
+	record.VoteProof = append([]byte(nil), record.VoteProof...)
+	record.SelfBond = new(big.Int).Set(record.SelfBond)
+	record.DelegatedBond = new(big.Int).Set(record.DelegatedBond)
+	return *record, nil
+}
+
+func decodeKoreonRegistryV1SnapshotCommitment(output []byte) (common.Hash, error) {
+	values, err := unpackKoreonRegistryV1Output("snapshotCommitment", output)
+	if err != nil {
+		return common.Hash{}, err
+	}
+	commitment, ok := values[0].([32]byte)
+	if !ok || commitment == ([32]byte{}) {
+		return common.Hash{}, errKoreonRegistryV1ABI
+	}
+	return common.BytesToHash(commitment[:]), nil
+}
