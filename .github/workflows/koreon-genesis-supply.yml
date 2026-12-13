@@ -27,6 +27,7 @@ on:
       - "consensus/parlia/koreon_pop_verifier_unavailable.go"
       - "consensus/parlia/koreon_parent_state.go"
       - "consensus/parlia/koreon_parent_state_test.go"
+      - "consensus/parlia/koreon_parent_gethash_test.go"
       - "consensus/parlia/koreon_epoch_encoding.go"
       - "consensus/parlia/koreon_epoch.go"
       - "consensus/parlia/koreon_epoch_test.go"
@@ -102,7 +103,7 @@ jobs:
       - name: Test Koreon Parlia registry resolver integration
         run: go test ./consensus/parlia -run "^TestKoreonParliaResolver" -count=1
       - name: Test Koreon read-only exact-parent state view
-        run: go test ./consensus/parlia -run "^Test(KoreonParentStateView|OpenKoreonParentStateView)" -count=1
+        run: go test ./consensus/parlia -run "^(Test(KoreonParentStateView|OpenKoreonParentStateView)|TestKoreonParentGetHashFn)" -count=1
       - name: Test Koreon Parlia epoch validator encoding
         run: go test ./consensus/parlia -run "^(TestBuildKoreonParliaValidatorSet|TestEncodeKoreonParliaEpochValidatorBytes)" -count=1
       - name: Test Koreon epoch schedule boundaries
