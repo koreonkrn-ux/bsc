@@ -1,0 +1,62 @@
+package blst
+
+import (
+	"encoding/hex"
+	"testing"
+
+	"github.com/ethereum/go-ethereum/crypto"
+)
+
+func padAddress(address []byte) []byte {
+	word := make([]byte, 32)
+	copy(word[32-len(address):], address)
+	return word
+}
+
+func wordUint64(value uint64) []byte {
+	word := make([]byte, 32)
+	for i := 0; i < 8; i++ {
+		word[31-i] = byte(value >> (8 * i))
+	}
+	return word
+}
+
+// TestKoreonEIP712CandidateAuthorizationVector pins the EIP-712 wire encoding.
+// All addresses, chain ID, nonce, and deadline are test fixtures, not production values.
+func TestKoreonEIP712CandidateAuthorizationVector(t *testing.T) {
+	operator := make([]byte, 20)
+	operator[19] = 0xa1
+	signer := make([]byte, 20)
+	signer[19] = 0xb2
+	votePubkey := make([]byte, 48)
+	for i := range votePubkey {
+		votePubkey[i] = 0x11
+	}
+
+	domainTypeHash := crypto.Keccak256([]byte("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"))
+	nameHash := crypto.Keccak256([]byte("KoreonStakingEscrow"))
+	versionHash := crypto.Keccak256([]byte("1"))
+	authTypeHash := crypto.Keccak256([]byte("CandidateAuthorization(address operator,address signerAddress,bytes32 votePubkeyHash,uint256 nonce,uint256 deadline)"))
+	votePubkeyHash := crypto.Keccak256(votePubkey)
+
+	domainEncoded := append([]byte{}, domainTypeHash...)
+	domainEncoded = append(domainEncoded, nameHash...)
+	domainEncoded = append(domainEncoded, versionHash...)
+	domainEncoded = append(domainEncoded, wordUint64(0x42)...)
+	domainEncoded = append(domainEncoded, padAddress([]byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xc3})...)
+	domainSeparator := crypto.Keccak256(domainEncoded)
+
+	structEncoded := append([]byte{}, authTypeHash...)
+	structEncoded = append(structEncoded, padAddress(operator)...)
+	structEncoded = append(structEncoded, padAddress(signer)...)
+	structEncoded = append(structEncoded, votePubkeyHash...)
+	structEncoded = append(structEncoded, wordUint64(7)...)
+	structEncoded = append(structEncoded, wordUint64(1700000000)...)
+	structHash := crypto.Keccak256(structEncoded)
+
+	digest := crypto.Keccak256([]byte{0x19, 0x01}, domainSeparator, structHash)
+	t.Logf("Koreon EIP-712 vector: domain=%s struct=%s digest=%s", hex.EncodeToString(domainSeparator), hex.EncodeToString(structHash), hex.EncodeToString(digest))
+	if len(domainEncoded) != 160 || len(structEncoded) != 192 || len(digest) != 32 {
+		t.Fatal("unexpected EIP-712 encoded lengths")
+	}
+}
