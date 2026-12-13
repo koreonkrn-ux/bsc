@@ -169,3 +169,16 @@ func TestKoreonRecentSignersSurviveValidatorSetTransition(t *testing.T) {
 	pruneKoreonRecentSigners(recents,15,3,6)
 	if len(recents)!=3 { t.Fatal("increased history window must not clear existing recents") }
 }
+
+func TestKoreonValidatorPayloadCheckpointUsesActivationOffset(t *testing.T) {
+	chain:=&params.ChainConfig{Koreon:true,Parlia:&params.ParliaConfig{},KoreonConsensus:&params.KoreonConsensusConfig{
+		GenesisBlock:100,EpochLength:10,BlockIntervalMillis:1000,TurnLength:1,SnapshotVersion:1,ValidatorSetActivationOffset:3,
+	}}
+	for _,tc:=range []struct{block uint64;want bool}{{0,true},{100,false},{103,true},{110,false},{113,true}} {
+		if got:=isValidatorSetCheckpointForConfig(tc.block,chain,10);got!=tc.want { t.Fatalf("checkpoint(%d)=%t want %t",tc.block,got,tc.want) }
+	}
+	bnb:=&params.ChainConfig{}
+	for _,tc:=range []struct{block uint64;want bool}{{0,true},{100,true},{103,false},{110,true}} {
+		if got:=isValidatorSetCheckpointForConfig(tc.block,bnb,10);got!=tc.want { t.Fatalf("BNB checkpoint(%d)=%t want %t",tc.block,got,tc.want) }
+	}
+}
