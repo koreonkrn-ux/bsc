@@ -128,13 +128,13 @@ func koreonParentGetHashFn(parent *types.Header, getHeader func(common.Hash, uin
 		for cursor.Number.Uint64() > number {
 			wantNumber := cursor.Number.Uint64() - 1
 			wantHash := cursor.ParentHash
-			if wantNumber == number {
-				return wantHash
-			}
 			next := getHeader(wantHash, wantNumber)
 			if next == nil || next.Number == nil || !next.Number.IsUint64() ||
 				next.Number.Uint64() != wantNumber || next.Hash() != wantHash {
 				return common.Hash{}
+			}
+			if wantNumber == number {
+				return next.Hash()
 			}
 			cursor = next
 		}
