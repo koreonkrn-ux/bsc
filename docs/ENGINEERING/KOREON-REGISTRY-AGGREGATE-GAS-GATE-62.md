@@ -64,3 +64,19 @@ Important implementation details verified in `core/vm/gascosts.go`:
 Therefore, the registry budget implementation must not assume that subtracting `Used(initial)` accounts for every dimension. Before implementation, trace all active VM paths that charge `StateGas`, the state-gas activation rules for the Koreon profile, and the `StaticCall` return contract. Define explicit behavior for the state component (including a fail-closed rule if state gas is enabled but cannot be bounded by the registry budget). Do not invent a synthetic state-gas price or silently treat a zero state allowance as unlimited.
 
 The per-call executor currently passes `vm.NewGasBudget(2_000_000)` and discards the returned remaining budget. This confirms that aggregate accounting cannot safely be bolted on using `GasBudget.Used` alone. The next code change must introduce an explicit budget object with well-defined component-wise accounting, backed by tests against this exact VM revision.
+
+## Follow-up source audit (2026-12-13)
+
+The executor's `evm.StaticCall` already returns the remaining `vm.GasBudget`; the current implementation discards it. The existing call initializes its allowance with `vm.NewGasBudget(2_000_000)`, which means 2,000,000 regular gas and zero state gas. This is a useful starting point for measuring the actual current execution path, but it is not a substitute for explicit two-dimensional accounting.
+
+The current `params.KoreonConsensusConfig` does not yet contain an aggregate registry snapshot gas limit. Its `Validate()` and `koreonConsensusConfigEqual()` methods enumerate the existing genesis-pinned fields, so adding the limit requires updating both methods and the corresponding configuration tests. The config is JSON-tagged; the new field must use an explicit stable JSON name and be covered by JSON round-trip / mismatch tests. Until then, no aggregate value is genesis-pinned.
+
+### Safe implementation sequence
+
+1. Add a dedicated aggregate regular-gas ceiling to `KoreonConsensusConfig`, require it to be nonzero for Koreon profiles, and include it in config equality and serialization tests. Do not choose the actual network value until measurement.
+2. Introduce a per-snapshot budget object initialized only from that validated chain profile. The helper must cap each call by the lesser of 2,000,000 and remaining aggregate regular gas, and charge the difference between initial and returned regular gas with underflow/overflow checks.
+3. Because `NewGasBudget` currently initializes `StateGas=0`, assert that the returned state-gas component remains zero for this execution path. If it becomes nonzero under a future VM/fork change, fail closed until a genesis-pinned state-gas budget and component-wise accounting are specified and tested.
+4. Add unit tests for exact charging, exhausted budget, per-call cap, OOG, and unexpected state-gas consumption before wiring the helper into a production reader.
+5. Measure real registry bytecode at minimum, typical, and maximum candidate populations; then select and document a testnet ceiling with margin. Mainnet profile remains separately reviewed.
+
+No code implementation or consensus wiring is claimed by this audit update.
