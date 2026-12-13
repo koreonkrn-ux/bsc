@@ -1,9 +1,12 @@
 package parlia
 
 import (
+	"bytes"
 	"math/big"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func TestKoreonRegistryV1ABICallSelectorsAndArguments(t *testing.T) {
