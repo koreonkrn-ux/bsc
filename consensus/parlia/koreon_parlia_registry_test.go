@@ -18,7 +18,8 @@ func koreonRegistryTestConfig() *params.KoreonConsensusConfig {
 }
 
 func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
-	parentHash := common.HexToHash("0x1234")
+	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
+	parentHash := parent.Hash()
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: parentHash, ParentNumber: 42,
 		Candidates: []KoreonElectionCandidate{registryCandidate()},
@@ -28,7 +29,7 @@ func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	engine.ConfigureKoreonValidatorRegistry(reader, verifier)
 
-	validators, voteKeys, err := engine.resolveCurrentValidators(&types.Header{Number: big.NewInt(42), ParentHash: common.HexToHash("0xabcd")}, testKoreonParentView(parentHash, 42))
+	validators, voteKeys, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parentHash, 42))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,8 @@ func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 
 func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
-	_, _, err := engine.resolveCurrentValidators(&types.Header{Number: big.NewInt(42)}, testKoreonParentView(common.HexToHash("0x1234"), 42))
+	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
+	_, _, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parent.Hash(), 42))
 	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
 		t.Fatalf("expected missing registry reader error, got %v", err)
 	}
@@ -64,7 +66,8 @@ func TestKoreonParliaResolverRejectsInvalidParentNumber(t *testing.T) {
 
 func TestKoreonParliaResolverRejectsInvalidEpochProfile(t *testing.T) {
 	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
-	_, _, err := engine.resolveCurrentValidators(&types.Header{Number: big.NewInt(42)}, testKoreonParentView(common.Hash{}, 42))
+	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
+	_, _, err := engine.resolveCurrentValidators(parent, testKoreonParentView(parent.Hash(), 42))
 	if !errors.Is(err, errKoreonRegistryEpochConfig) {
 		t.Fatalf("expected invalid epoch profile error, got %v", err)
 	}
