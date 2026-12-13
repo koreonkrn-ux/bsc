@@ -187,6 +187,8 @@ func validKoreonConsensusConfig() *KoreonConsensusConfig {
 		TurnLength:                   1,
 		SnapshotVersion:              1,
 		ValidatorSetActivationOffset: 0,
+		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
+		ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
 	}
 }
 
@@ -204,6 +206,8 @@ func TestKoreonConsensusConfigValidation(t *testing.T) {
 		{"zero turn length", func(c *KoreonConsensusConfig) { c.TurnLength = 0 }},
 		{"zero snapshot version", func(c *KoreonConsensusConfig) { c.SnapshotVersion = 0 }},
 		{"activation offset outside epoch", func(c *KoreonConsensusConfig) { c.ValidatorSetActivationOffset = c.EpochLength }},
+		{"missing registry address", func(c *KoreonConsensusConfig) { c.ValidatorRegistryAddress = common.Address{} }},
+		{"missing registry code hash", func(c *KoreonConsensusConfig) { c.ValidatorRegistryCodeHash = common.Hash{} }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
