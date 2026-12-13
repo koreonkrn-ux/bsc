@@ -24,6 +24,7 @@ type koreonStateAtProvider interface {
 type koreonReadOnlyState interface {
 	Exist(address common.Address) bool
 	GetCode(address common.Address) []byte
+	GetCodeHash(address common.Address) common.Hash
 	GetNonce(address common.Address) uint64
 	GetState(address common.Address, slot common.Hash) common.Hash
 	Error() error
@@ -37,6 +38,7 @@ type KoreonParentStateView interface {
 	StateRoot() common.Hash
 	Exist(address common.Address) bool
 	GetCode(address common.Address) []byte
+	GetCodeHash(address common.Address) common.Hash
 	GetNonce(address common.Address) uint64
 	GetState(address common.Address, slot common.Hash) common.Hash
 	Error() error
@@ -91,6 +93,10 @@ func (v *koreonParentStateView) Exist(address common.Address) bool {
 
 func (v *koreonParentStateView) GetCode(address common.Address) []byte {
 	return append([]byte(nil), v.state.GetCode(address)...)
+}
+
+func (v *koreonParentStateView) GetCodeHash(address common.Address) common.Hash {
+	return v.state.GetCodeHash(address)
 }
 
 func (v *koreonParentStateView) GetNonce(address common.Address) uint64 {
