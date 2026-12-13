@@ -56,6 +56,15 @@ func TestKoreonEIP712CandidateAuthorizationVector(t *testing.T) {
 
 	digest := crypto.Keccak256([]byte{0x19, 0x01}, domainSeparator, structHash)
 	t.Logf("Koreon EIP-712 vector: domain=%s struct=%s digest=%s", hex.EncodeToString(domainSeparator), hex.EncodeToString(structHash), hex.EncodeToString(digest))
+	if got := hex.EncodeToString(domainSeparator); got != "e656ca164a994d6b57f2af168b06f14346cad5d0a03a6ad1d1806a33737a2ece" {
+		t.Fatalf("domain separator mismatch: %s", got)
+	}
+	if got := hex.EncodeToString(structHash); got != "f6c8a504278ac3feb58f310979fb7e7b70dbe02e8b3affa1d08bd5b4cedf23c1" {
+		t.Fatalf("struct hash mismatch: %s", got)
+	}
+	if got := hex.EncodeToString(digest); got != "3a20db388e6037088593d7277b2fde5a1bbbb5dc3e05f2fd9ac7f3eb0ca2c265" {
+		t.Fatalf("EIP-712 digest mismatch: %s", got)
+	}
 	if len(domainEncoded) != 160 || len(structEncoded) != 192 || len(digest) != 32 {
 		t.Fatal("unexpected EIP-712 encoded lengths")
 	}
