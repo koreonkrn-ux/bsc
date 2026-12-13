@@ -46,6 +46,14 @@ func ResolveKoreonValidatorSet(reader KoreonValidatorRegistrySnapshotReader, ver
 	if snapshot.ParentHash != parentHash || snapshot.ParentNumber != parentNumber {
 		return KoreonElectionResult{}, errKoreonRegistryParentMismatch
 	}
+	// Enforce the chain-profile bound before BLS verification or any
+	// candidate-sized allocations. A reader cannot force unbounded PoP work.
+	if snapshot.Config.MaximumCandidates <= 0 {
+		return KoreonElectionResult{}, errKoreonElectionInvalidConfig
+	}
+	if len(snapshot.Candidates) > snapshot.Config.MaximumCandidates {
+		return KoreonElectionResult{}, errKoreonElectionCandidateLimitExceeded
+	}
 	verifiedCandidates, err := VerifyKoreonCandidateAdmissions(snapshot.Candidates, verifier)
 	if err != nil {
 		return KoreonElectionResult{}, err
