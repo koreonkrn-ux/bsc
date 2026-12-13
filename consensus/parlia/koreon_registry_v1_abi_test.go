@@ -196,3 +196,43 @@ func TestKoreonRegistryV1PolicyHashMatchesABIEncoding(t *testing.T) {
 		t.Fatal("policy hash mismatch accepted")
 	}
 }
+
+
+func TestKoreonRegistryV1RejectsDuplicateCandidateIdentities(t *testing.T) {
+	tests := []struct {
+		name string
+		mutate func([]koreonRegistryV1CandidateRecord)
+		want error
+	}{
+		{
+			name: "operator",
+			mutate: func(records []koreonRegistryV1CandidateRecord) {
+				records[1].Operator = records[0].Operator
+			},
+			want: errKoreonRegistryV1DuplicateOperator,
+		},
+		{
+			name: "signer",
+			mutate: func(records []koreonRegistryV1CandidateRecord) {
+				records[1].SignerAddress = records[0].SignerAddress
+			},
+			want: errKoreonRegistryV1DuplicateSigner,
+		},
+		{
+			name: "BLS vote key",
+			mutate: func(records []koreonRegistryV1CandidateRecord) {
+				records[1].VotePubkey = append([]byte(nil), records[0].VotePubkey...)
+			},
+			want: errKoreonRegistryV1DuplicateVoteKey,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, records := registryV1CommitmentFixture()
+			test.mutate(records)
+			if err := validateAndSortKoreonRegistryV1Records(records); err != test.want {
+				t.Fatalf("duplicate identity error = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
