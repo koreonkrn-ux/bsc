@@ -59,9 +59,9 @@ func TestKoreonPoPGnarkDifferential(t *testing.T) {
 	if sk == nil {
 		t.Fatal("blst test key generation failed")
 	}
-	publicKey := sk.P1Affine()
+	publicKey := new(blstlib.P1Affine).From(sk)
 	publicKeyBytes := publicKey.Compress()
-	proof := sk.Sign(publicKeyBytes, koreonPoPDST)
+	proof := new(blstlib.P2Affine).Sign(sk, publicKeyBytes, koreonPoPDST)
 	if proof == nil {
 		t.Fatal("blst test proof generation failed")
 	}
@@ -78,7 +78,7 @@ func TestKoreonPoPGnarkDifferential(t *testing.T) {
 	if otherSK == nil {
 		t.Fatal("second blst test key generation failed")
 	}
-	otherPublicKey := otherSK.P1Affine().Compress()
+	otherPublicKey := new(blstlib.P1Affine).From(otherSK).Compress()
 	if verifyKoreonPoPWithGnark(otherPublicKey, proofBytes) {
 		t.Fatal("gnark test verifier accepted proof under a different public key")
 	}
