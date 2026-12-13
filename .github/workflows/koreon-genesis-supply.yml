@@ -57,6 +57,7 @@ on:
       - "consensus/parlia/koreon_parlia_registry_test.go"
       - "consensus/parlia/koreon_parent_state.go"
       - "consensus/parlia/koreon_parent_state_test.go"
+      - "consensus/parlia/koreon_parent_gethash_test.go"
       - "consensus/parlia/koreon_epoch_encoding.go"
       - "consensus/parlia/koreon_epoch.go"
       - "consensus/parlia/koreon_epoch_test.go"
