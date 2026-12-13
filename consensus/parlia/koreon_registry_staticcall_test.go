@@ -24,7 +24,7 @@ func (c *koreonStaticCallTestChain) Engine() consensus.Engine { return nil }
 func TestKoreonRegistryStaticCallRejectsMissingContext(t *testing.T) {
 	parent := &types.Header{Number: big.NewInt(1), Difficulty: big.NewInt(1)}
 	target := common.HexToAddress("0x1001")
-	if _, err := executeKoreonRegistryStaticCall(nil, parent, nil, target, nil); err != errKoreonStaticCallContext {
+	if _, err := executeKoreonRegistryStaticCall(nil, parent, nil, nil, target, nil); err != errKoreonStaticCallContext {
 		t.Fatalf("expected missing context error, got %v", err)
 	}
 }
@@ -63,7 +63,7 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 		parentHash: parent.Hash(),
 		parentNumber: 42,
 		stateRoot: parent.Root,
-		state: &fakeKoreonReadOnlyState{code: []byte{0x00}},
+		state: &fakeKoreonReadOnlyState{code: []byte{0x00}, codeHash: common.HexToHash("0x1234")},
 	}
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
 	target := common.HexToAddress("0x1001")
