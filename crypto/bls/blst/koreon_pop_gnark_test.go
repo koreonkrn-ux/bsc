@@ -101,3 +101,28 @@ func TestKoreonPoPGnarkDifferential(t *testing.T) {
 		t.Fatal("gnark test verifier accepted the infinity/zero proof encoding")
 	}
 }
+
+
+// FuzzVerifyKoreonProofOfPossession exercises both independent decoders and
+// verification paths with arbitrary wire inputs. The deterministic valid seed
+// ensures the fuzzer also explores the expensive valid-point/pairing path.
+func FuzzVerifyKoreonProofOfPossession(f *testing.F) {
+	ikm := []byte("Koreon Gate 40 deterministic fuzz seed - never use in production")
+	sk := blstlib.KeyGen(ikm)
+	if sk == nil {
+		f.Fatal("blst fuzz seed key generation failed")
+	}
+	pk := new(blstlib.P1Affine).From(sk).Compress()
+	proof := new(blstlib.P2Affine).Sign(sk, pk, koreonPoPDST).Compress()
+	f.Add(pk, proof)
+	f.Add([]byte{}, []byte{})
+	f.Add(make([]byte, 48), make([]byte, 96))
+	f.Add(append(append([]byte(nil), pk...), 0), proof)
+
+	f.Fuzz(func(t *testing.T, publicKeyBytes, proofBytes []byte) {
+		// Both implementations must be total over attacker-controlled input:
+		// malformed data returns rejection rather than panicking.
+		_ = VerifyKoreonProofOfPossession(publicKeyBytes, proofBytes)
+		_ = verifyKoreonPoPWithGnark(publicKeyBytes, proofBytes)
+	})
+}
