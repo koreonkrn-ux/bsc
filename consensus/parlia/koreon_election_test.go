@@ -85,7 +85,27 @@ func TestElectKoreonValidatorsRejectsMalformedCandidateAndConfig(t *testing.T) {
 	}
 }
 
-func TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T) {
+
+func TestElectKoreonValidatorsRejectsDuplicateOperatorAndZeroVoteKey(t *testing.T) {
+	first := electionCandidate(1, 1, 11, 10, 0)
+	duplicateOperator := electionCandidate(1, 2, 12, 10, 0)
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{first, duplicateOperator}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionDuplicateOperator) {
+		t.Fatalf("expected duplicate operator error, got %v", err)
+	}
+	zeroKey := electionCandidate(2, 2, 0, 10, 0)
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{zeroKey}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected zero vote key rejection, got %v", err)
+	}
+}
+
+func TestElectKoreonValidatorsRejectsStakeOutsideUint256(t *testing.T) {
+	candidate := electionCandidate(1, 1, 11, 10, 0)
+	candidate.SelfBond = new(big.Int).Lsh(big.NewInt(1), 256)
+	if _, err := ElectKoreonValidators([]KoreonElectionCandidate{candidate}, electionConfig(1, 0, 1, 1)); !errors.Is(err, errKoreonElectionInvalidCandidate) {
+		t.Fatalf("expected uint256 stake bound rejection, got %v", err)
+	}
+}
+\nfunc TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T) {
 	candidates := []KoreonElectionCandidate{
 		electionCandidate(1, 9, 19, 10, 0),
 		electionCandidate(2, 3, 23, 10, 0),
