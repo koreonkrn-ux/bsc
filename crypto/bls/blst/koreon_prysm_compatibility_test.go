@@ -3,7 +3,6 @@
 package blst
 
 import (
-	"bytes"
 	"testing"
 
 	prysmbls "github.com/prysmaticlabs/prysm/v5/crypto/bls"
@@ -62,8 +61,8 @@ func TestKoreonPrysmBlstRejectsVoteSignatureAsPoP(t *testing.T) {
 	pkBytes := pk.Compress()
 	vote := new(blstlib.P2Affine).Sign(sk, pkBytes, koreonVoteDST).Compress()
 
-	if bytes.Equal(vote, nil) {
-		t.Fatal("unexpected empty vote signature fixture")
+	if len(vote) != 96 {
+		t.Fatalf("unexpected vote signature length: %d bytes", len(vote))
 	}
 	if err := VerifyKoreonProofOfPossession(pkBytes, vote); err == nil {
 		t.Fatal("ordinary Parlia vote signature was accepted as dedicated-DST PoP")
