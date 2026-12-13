@@ -4,6 +4,8 @@ import (
 	"errors"
 	"math"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/params"
 )
 
 func TestKoreonEpochScheduleUsesGenesisAnchorAndExactBoundaries(t *testing.T) {
@@ -51,5 +53,30 @@ func TestKoreonEpochScheduleDoesNotOverflowAtUint64Boundary(t *testing.T) {
 	}
 	if !schedule.IsEpochStart(math.MaxUint64-1) {
 		t.Fatal("expected MaxUint64-1 to be epoch 1 start")
+	}
+}
+
+func TestParliaReadsKoreonConsensusProfileWithoutBNBDefaults(t *testing.T) {
+	config := &params.ChainConfig{
+		Koreon: true,
+		Parlia: &params.ParliaConfig{},
+		KoreonConsensus: &params.KoreonConsensusConfig{
+			GenesisBlock: 7, EpochLength: 123, BlockIntervalMillis: 875,
+			TurnLength: 2, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		},
+	}
+	engine := &Parlia{chainConfig: config}
+	profile, err := engine.koreonConsensusConfig()
+	if err != nil {
+		t.Fatalf("valid Koreon profile rejected: %v", err)
+	}
+	if profile.EpochLength != 123 || profile.BlockIntervalMillis != 875 {
+		t.Fatalf("unexpected Koreon profile values: %+v", profile)
+	}
+	if _, err := (&Parlia{chainConfig: &params.ChainConfig{Koreon: true, Parlia: &params.ParliaConfig{}}}).koreonConsensusConfig(); err == nil {
+		t.Fatal("missing Koreon consensus config was accepted")
+	}
+	if profile, err := (&Parlia{chainConfig: &params.ChainConfig{Parlia: &params.ParliaConfig{}}}).koreonConsensusConfig(); err != nil || profile != nil {
+		t.Fatalf("non-Koreon profile changed: profile=%v err=%v", profile, err)
 	}
 }
