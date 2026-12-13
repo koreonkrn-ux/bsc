@@ -234,3 +234,11 @@ func TestResolveKoreonValidatorSetEnforcesConfiguredCandidateLimit(t *testing.T)
 		t.Fatalf("candidate cap must be enforced before BLS work, got %d verifier calls", verifier.calls)
 	}
 }
+
+func TestResolveKoreonValidatorSetRejectsUnavailableParentState(t *testing.T) {
+	reader := &fakeKoreonRegistryReader{}
+	_, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, nil, 0)
+	if !errors.Is(err, errKoreonParentStateUnavailable) {
+		t.Fatalf("expected unavailable parent state error, got %v", err)
+	}
+}
