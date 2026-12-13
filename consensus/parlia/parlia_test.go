@@ -1479,3 +1479,14 @@ func TestKoreonDoesNotReserveGasForBNBSystemTransactions(t *testing.T) {
 		t.Fatalf("Koreon reserved gas = %d, want 0", got)
 	}
 }
+
+func TestKoreonDoesNotQueryBNBValidatorRegistry(t *testing.T) {
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, Parlia: &params.ParliaConfig{}}}
+	validators, voteKeys, err := engine.getCurrentValidators(common.Hash{}, big.NewInt(1))
+	if err != errKoreonValidatorRegistryUnavailable {
+		t.Fatalf("getCurrentValidators error = %v, want %v", err, errKoreonValidatorRegistryUnavailable)
+	}
+	if validators != nil || voteKeys != nil {
+		t.Fatal("Koreon must not return validator data from the BNB registry")
+	}
+}
