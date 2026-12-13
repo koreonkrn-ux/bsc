@@ -12,6 +12,7 @@ import (
 type fakeKoreonReadOnlyState struct {
 	exists bool
 	code   []byte
+	codeHash common.Hash
 	nonce  uint64
 	slots  map[common.Hash]common.Hash
 	err    error
@@ -47,11 +48,11 @@ func TestKoreonParentStateViewExposesOnlyReadOperations(t *testing.T) {
 	wantCode := []byte{1, 2, 3}
 	wantValue := common.HexToHash("0x456")
 	state := &fakeKoreonReadOnlyState{
-		exists: true, code: wantCode, nonce: 7,
+		exists: true, code: wantCode, codeHash: common.HexToHash("0xdeadbeef"), nonce: 7,
 		slots: map[common.Hash]common.Hash{slot: wantValue},
 	}
 	view := &koreonParentStateView{state: state}
-	if !view.Exist(address) || view.GetNonce(address) != 7 || view.GetState(address, slot) != wantValue {
+	if !view.Exist(address) || view.GetNonce(address) != 7 || view.GetState(address, slot) != wantValue || view.GetCodeHash(address) != common.HexToHash("0xdeadbeef") {
 		t.Fatal("read-only state query returned unexpected data")
 	}
 	code := view.GetCode(address)
