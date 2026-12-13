@@ -11,6 +11,7 @@ on:
       - "core/koreon_fee_policy_test.go"
       - "core/genesis.go"
       - "params/config.go"
+      - "params/config_test.go"
       - "core/state_transition.go"
       - "consensus/parlia/parlia.go"
       - "consensus/parlia/koreon_election.go"
@@ -84,7 +85,9 @@ jobs:
         run: go test ./params -run "TestRulesSeparateKoreonFromBNBNetworkPrecompiles" -count=1
       - name: Test Koreon excludes BNB-only precompiles
         run: go test ./core/vm -run "TestKoreonCancunPrecompilesExcludeBNBConsensusAddresses" -count=1
-      - name: Test params package
+      - name: Test Koreon consensus config validation and compatibility
+        run: go test ./params -run "^(TestKoreonConsensusConfigValidation|TestKoreonConsensusProfileValidation|TestKoreonConsensusConfigCompatibility)$" -count=1
+      - name: Compile params package
         run: go test ./params -run "^$" -count=1
       - name: Test Koreon system-contract isolation
         run: go test ./core/systemcontracts -run "TestKoreonSkipsInheritedSystemContractUpgrades" -count=1
