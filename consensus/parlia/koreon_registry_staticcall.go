@@ -7,7 +7,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core"
 	"github.com/ethereum/go-ethereum/core/state"
-	"github.com/ethereum/go-ethereum/core/types"
+		"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/core/vm"
 	"github.com/holiman/uint256"
 )
@@ -31,7 +31,7 @@ func executeKoreonRegistryStaticCall(
 	target common.Address,
 	input []byte,
 ) ([]byte, error) {
-	if chain == nil || parent == nil || parent.Number == nil || !parent.Number.IsUint64() ||
+	if chain == nil || chain.Config() == nil || parent == nil || parent.Number == nil || !parent.Number.IsUint64() ||
 		parent.Difficulty == nil || target == (common.Address{}) || parentView == nil {
 		return nil, errKoreonStaticCallContext
 	}
@@ -50,15 +50,11 @@ func executeKoreonRegistryStaticCall(
 	if !ok || view.state == nil {
 		return nil, errKoreonStaticCallState
 	}
-	copyProvider, ok := view.state.(interface{ Copy() *state.StateDB })
+	copyState, ok := view.state.(interface{ Copy() *state.StateDB })
 	if !ok {
 		return nil, errKoreonStaticCallState
 	}
-	parentState, ok := view.state.(*state.StateDB)
-	if !ok || parentState == nil {
-		return nil, errKoreonStaticCallState
-	}
-	isolatedState := copyProvider.Copy()
+	isolatedState := copyState.Copy()
 	if isolatedState == nil {
 		return nil, errKoreonStaticCallState
 	}
