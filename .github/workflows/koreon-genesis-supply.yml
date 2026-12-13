@@ -20,6 +20,7 @@ on:
       - "consensus/parlia/koreon_election_exit_before_activation_test.go"
       - "consensus/parlia/koreon_registry_staticcall.go"
       - "consensus/parlia/koreon_registry_staticcall_test.go"
+      - "consensus/parlia/koreon_registry_staticcall_evm_test.go"
       - "consensus/parlia/koreon_registry_gas_budget.go"
       - "consensus/parlia/koreon_registry_gas_budget_test.go"
       - "consensus/parlia/koreon_admission.go"
