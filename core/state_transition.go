@@ -698,7 +698,7 @@ func (st *stateTransition) execute() (*ExecutionResult, error) {
 	fee := new(uint256.Int).SetUint64(st.gasUsed())
 	fee.Mul(fee, effectiveTip)
 	// consensus engine is parlia
-	if st.evm.ChainConfig().IsInBSC() {
+	if st.evm.ChainConfig().IsInBSC() && !st.evm.ChainConfig().IsKoreon() {
 		st.state.AddBalance(consensus.SystemAddress, fee, tracing.BalanceIncreaseRewardTransactionFee)
 		// add extra blob fee reward
 		if rules.IsCancun {
