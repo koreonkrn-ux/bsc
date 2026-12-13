@@ -172,3 +172,18 @@ func TestCAS20SentinelsPlantedAtFork(t *testing.T) {
 		}
 	}
 }
+
+func TestKoreonSkipsInheritedSystemContractUpgrades(t *testing.T) {
+	koreon := &params.ChainConfig{Koreon: true}
+	require.True(t, isKoreonSystemContractUpgradeDisabled(koreon))
+	require.False(t, isKoreonSystemContractUpgradeDisabled(&params.ChainConfig{ChainID: big.NewInt(56)}))
+	require.False(t, isKoreonSystemContractUpgradeDisabled(nil))
+
+	// Both public entry and internal upgrade selector must fail closed for Koreon.
+	require.NotPanics(t, func() {
+		TryUpdateBuildInSystemContract(koreon, big.NewInt(0), 0, 0, nil, true)
+	})
+	require.NotPanics(t, func() {
+		upgradeBuildInSystemContract(koreon, big.NewInt(0), 0, 0, nil)
+	})
+}
