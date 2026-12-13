@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/params"
 )
 
@@ -142,4 +143,18 @@ func TestKoreonSnapshotNextValidatorChangeUsesActivationOffset(t *testing.T) {
 	snap.KoreonActivationOffset=0
 	snap.Number=110
 	if got:=snap.nexValidatorsChangeBlock(); got!=120 { t.Fatalf("zero-offset next activation=%d want 120",got) }
+}
+
+func TestKoreonSnapshotInitializationUsesConsensusProfile(t *testing.T) {
+	chain := &params.ChainConfig{Koreon:true,Parlia:&params.ParliaConfig{},KoreonConsensus:&params.KoreonConsensusConfig{
+		GenesisBlock:0,EpochLength:64,BlockIntervalMillis:875,TurnLength:2,SnapshotVersion:7,ValidatorSetActivationOffset:5,
+	}}
+	snap:=newSnapshot(nil,nil,0,common.Hash{},[]common.Address{common.HexToAddress("0x0000000000000000000000000000000000000001")},nil,nil,chain)
+	if snap.EpochLength!=64 || snap.BlockInterval!=875 || snap.TurnLength!=2 || snap.KoreonSnapshotVersion!=7 || snap.KoreonGenesisBlock!=0 || snap.KoreonActivationOffset!=5 {
+		t.Fatalf("Koreon snapshot did not retain genesis-pinned parameters: %+v",snap)
+	}
+	copy:=snap.copy()
+	if copy.KoreonSnapshotVersion!=7 || copy.KoreonGenesisBlock!=0 || copy.KoreonActivationOffset!=5 {
+		t.Fatalf("snapshot copy lost Koreon metadata: %+v",copy)
+	}
 }
