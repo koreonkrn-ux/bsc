@@ -130,3 +130,36 @@ func TestDecodeKoreonRegistryV1CandidateRecord(t *testing.T) {
 		t.Fatalf("unexpected candidate decode: got=%+v err=%v", got, err)
 	}
 }
+
+
+func TestKoreonRegistryV1PolicyHashMatchesABIEncoding(t *testing.T) {
+	policy := koreonRegistryV1ConsensusParameters{
+		MinimumSelfBond: big.NewInt(10),
+		MinimumTotalEligibleBond: big.NewInt(20),
+		MaximumCandidates: big.NewInt(256),
+		ActiveValidatorLimit: 21,
+		StandbyValidatorLimit: 10,
+	}
+	hash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ABI encoding of five uint256 words is exactly 160 bytes.
+	words := make([]byte, 160)
+	policy.MinimumSelfBond.FillBytes(words[0:32])
+	policy.MinimumTotalEligibleBond.FillBytes(words[32:64])
+	policy.MaximumCandidates.FillBytes(words[64:96])
+	big.NewInt(21).FillBytes(words[96:128])
+	big.NewInt(10).FillBytes(words[128:160])
+	if want := crypto.Keccak256Hash(words); hash != want {
+		t.Fatalf("policy hash mismatch: got %s want %s", hash, want)
+	}
+	policy.PolicyHash = hash
+	if err := validateKoreonRegistryV1Policy(policy, 256); err != nil {
+		t.Fatalf("valid policy rejected: %v", err)
+	}
+	policy.PolicyHash[0] ^= 0xff
+	if err := validateKoreonRegistryV1Policy(policy, 256); err == nil {
+		t.Fatal("policy hash mismatch accepted")
+	}
+}
