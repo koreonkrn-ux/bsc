@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -147,17 +148,39 @@ func TestKoreonRegistryV1PolicyHashMatchesABIEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// ABI encoding of five uint256 words is exactly 160 bytes.
-	words := make([]byte, 160)
-	policy.MinimumSelfBond.FillBytes(words[0:32])
-	policy.MinimumTotalEligibleBond.FillBytes(words[32:64])
-	policy.MaximumCandidates.FillBytes(words[64:96])
-	big.NewInt(21).FillBytes(words[96:128])
-	big.NewInt(10).FillBytes(words[128:160])
-	if want := crypto.Keccak256Hash(words); hash != want {
+
+	// Build the expected encoding independently through go-ethereum's ABI type
+	// system, rather than duplicating the production word-packing implementation.
+	uint256Type, err := abi.NewType("uint256", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uint16Type, err := abi.NewType("uint16", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arguments := abi.Arguments{
+		{Type: uint256Type},
+		{Type: uint256Type},
+		{Type: uint256Type},
+		{Type: uint16Type},
+		{Type: uint16Type},
+	}
+	encoded, err := arguments.Pack(
+		policy.MinimumSelfBond,
+		policy.MinimumTotalEligibleBond,
+		policy.MaximumCandidates,
+		policy.ActiveValidatorLimit,
+		policy.StandbyValidatorLimit,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := crypto.Keccak256Hash(encoded)
+	if hash != want {
 		t.Fatalf("policy hash mismatch: got %s want %s", hash, want)
 	}
-	policy.PolicyHash = hash
+	policy.PolicyHash = want
 	if err := validateKoreonRegistryV1Policy(policy, 256); err != nil {
 		t.Fatalf("valid policy rejected: %v", err)
 	}
