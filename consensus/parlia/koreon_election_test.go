@@ -27,6 +27,7 @@ func electionConfig(active, standby int, minSelf, minTotal int64) KoreonElection
 	return KoreonElectionConfig{
 		ActiveCount:      active,
 		StandbyCount:     standby,
+		MaximumCandidates: 1000,
 		MinimumSelfBond:  big.NewInt(minSelf),
 		MinimumTotalBond: big.NewInt(minTotal),
 	}
@@ -201,4 +202,17 @@ func TestElectKoreonValidatorsIsDeterministicAndDoesNotMutateInput(t *testing.T)
 	if candidates[2].VotePubkey[0] == first.Active[0].VotePubkey[0] {
 		t.Fatal("result aliases candidate input")
 	}
+
+func TestElectKoreonValidatorsRejectsCandidatePopulationAboveConfiguredMaximum(t *testing.T) {
+    candidates := []KoreonElectionCandidate{
+        electionCandidate(1, 1, 11, 10, 0),
+        electionCandidate(2, 2, 12, 10, 0),
+    }
+    config := electionConfig(1, 0, 1, 1)
+    config.MaximumCandidates = 1
+    if _, err := ElectKoreonValidators(candidates, config); !errors.Is(err, errKoreonElectionCandidateLimitExceeded) {
+        t.Fatalf("expected candidate limit rejection, got %v", err)
+    }
+}
+
 }
