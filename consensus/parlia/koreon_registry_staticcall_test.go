@@ -42,7 +42,14 @@ func TestKoreonRegistryStaticCallRejectsMismatchedParentView(t *testing.T) {
 	}
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
 	target := common.HexToAddress("0x1001")
-	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, target, nil); err != errKoreonStaticCallContext {
+	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
+		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
+		SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
+		RegistrySnapshotGasLimit: 3_000_000,
+	})
+	if budgetErr != nil { t.Fatal(budgetErr) }
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, budget, target, nil); err != errKoreonStaticCallContext {
 		t.Fatalf("expected parent identity rejection, got %v", err)
 	}
 }
@@ -60,7 +67,14 @@ func TestKoreonRegistryStaticCallRejectsReadOnlyViewWithoutStateDB(t *testing.T)
 	}
 	chain := &koreonStaticCallTestChain{config: &params.ChainConfig{}}
 	target := common.HexToAddress("0x1001")
-	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, target, nil); err != errKoreonStaticCallState {
+	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
+		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
+		SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		ValidatorRegistryAddress: target, ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
+		RegistrySnapshotGasLimit: 3_000_000,
+	})
+	if budgetErr != nil { t.Fatal(budgetErr) }
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, budget, target, nil); err != errKoreonStaticCallState {
 		t.Fatalf("expected StateDB type rejection, got %v", err)
 	}
 }
@@ -85,7 +99,14 @@ func TestKoreonRegistryStaticCallRejectsUnpinnedRegistryCodeHash(t *testing.T) {
 			ValidatorRegistryCodeHash: pinnedHash,
 		},
 	}}
-	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, registry, nil); err != errKoreonStaticCallCodeHash {
+	budget, budgetErr := newKoreonRegistrySnapshotGasBudget(&params.KoreonConsensusConfig{
+		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000, TurnLength: 1,
+		SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+		ValidatorRegistryAddress: registry, ValidatorRegistryCodeHash: pinnedHash,
+		RegistrySnapshotGasLimit: 3_000_000,
+	})
+	if budgetErr != nil { t.Fatal(budgetErr) }
+	if _, err := executeKoreonRegistryStaticCall(chain, parent, view, budget, registry, nil); err != errKoreonStaticCallCodeHash {
 		t.Fatalf("expected pinned code hash rejection, got %v", err)
 	}
 }
