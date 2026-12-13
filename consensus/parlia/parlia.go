@@ -1039,7 +1039,7 @@ func (p *Parlia) prepareValidators(chain consensus.ChainHeaderReader, header *ty
 		return nil
 	}
 
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(header.ParentHash, new(big.Int).Sub(header.Number, big.NewInt(1)))
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chain, chain.GetHeader(header.ParentHash, header.Number.Uint64()-1))
 	if err != nil {
 		return err
 	}
@@ -1270,7 +1270,7 @@ func (p *Parlia) verifyValidators(chain consensus.ChainHeaderReader, header *typ
 		return nil
 	}
 
-	newValidators, voteAddressMap, err := p.resolveCurrentValidators(header.ParentHash, new(big.Int).Sub(header.Number, big.NewInt(1)))
+	newValidators, voteAddressMap, err := p.resolveCurrentValidators(chain, chain.GetHeader(header.ParentHash, header.Number.Uint64()-1))
 	if err != nil {
 		return err
 	}
