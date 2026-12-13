@@ -710,7 +710,7 @@ func TestVerifyHeaderRejectsAmsterdamFieldsBeforeFork(t *testing.T) {
 		byHash: map[common.Hash]*types.Header{parent.Hash(): parent},
 	}
 	engine := New(config, nil, nil, parent.Hash())
-	engine.recentSnaps.Add(parent.Hash(), newSnapshot(config.Parlia, engine.signatures, 0, parent.Hash(), []common.Address{testAddr}, nil, nil))
+	engine.recentSnaps.Add(parent.Hash(), newSnapshot(config.Parlia, engine.signatures, 0, parent.Hash(), []common.Address{testAddr}, nil, nil, engine.chainConfig))
 	header := &types.Header{
 		ParentHash: parent.Hash(),
 		Number:     big.NewInt(1),
