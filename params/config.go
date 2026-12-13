@@ -2178,9 +2178,9 @@ type Rules struct {
 	IsFermi, IsOsaka, IsMendel                              bool
 	IsPasteur, IsAmsterdam, IsUBT                           bool
 	IsJenner                                                bool
-	// IsInBSC is true when Parlia is configured (BSC chains). core/vm uses it to
-	// select the BSC precompile set (…ForBSC); non-BSC chains (e.g. the standard
-	// state / execution-spec tests) get the standard upstream set.
+	// IsInBSC is true only for the BNB network profile. Parlia consensus capability
+	// is tracked separately by ChainConfig.IsInBSC(). The EVM uses this rule to
+	// select BNB-specific precompiles; Koreon must not inherit those addresses.
 	IsInBSC bool
 }
 
