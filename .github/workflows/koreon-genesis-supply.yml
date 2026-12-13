@@ -90,6 +90,8 @@ jobs:
         run: go test ./consensus/parlia -run "^TestVerifyKoreonCandidateAdmissions" -count=1
       - name: Test Koreon parent-state validator registry adapter
         run: go test ./consensus/parlia -run "^TestResolveKoreonValidatorSet" -count=1
+      - name: Test Koreon Parlia registry resolver integration
+        run: go test ./consensus/parlia -run "^TestKoreonParliaResolver" -count=1
       - name: Test Koreon read-only exact-parent state view
         run: go test ./consensus/parlia -run "^Test(KoreonParentStateView|OpenKoreonParentStateView)" -count=1
       - name: Test Koreon Parlia epoch validator encoding
