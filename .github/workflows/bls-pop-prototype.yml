@@ -7,6 +7,7 @@ on:
     paths:
       - "crypto/bls/blst/pop_prototype_test.go"
       - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
+      - "core/vm/koreon_bls_precompile_prototype_test.go"
       - "go.mod"
       - "go.sum"
       - ".github/workflows/bls-pop-prototype.yml"
@@ -15,6 +16,8 @@ on:
       - koreon-dev
     paths:
       - "crypto/bls/blst/pop_prototype_test.go"
+      - "crypto/bls/blst/bnb_chain_bound_prototype_test.go"
+      - "core/vm/koreon_bls_precompile_prototype_test.go"
       - "go.mod"
       - "go.sum"
       - ".github/workflows/bls-pop-prototype.yml"
@@ -36,4 +39,6 @@ jobs:
           cache: true
 
       - name: Run isolated BLS ownership-proof prototype tests
-        run: go test ./crypto/bls/blst -run '^TestKoreon' -count=1
+        run: |
+          go test ./crypto/bls/blst -run '^TestKoreon' -count=1
+          go test ./core/vm -run '^TestKoreonBLSPrecompile' -count=1
