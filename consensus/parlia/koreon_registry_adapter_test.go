@@ -63,7 +63,7 @@ func TestResolveKoreonValidatorSetBindsSnapshotToExactParent(t *testing.T) {
 	if verifier.calls != 1 {
 		t.Fatalf("expected exactly one PoP verification, got %d", verifier.calls)
 	}
-	if reader.gotHash != parentHash || reader.gotNum != 42 {
+	if reader.gotHash != parentHash || reader.gotNum != 42 || reader.gotRoot != common.HexToHash("0xabc") {
 		t.Fatal("reader was not asked for the exact parent")
 	}
 	if len(result.Active) != 1 || result.Active[0].Signer != common.BytesToAddress([]byte{1}) {
@@ -172,7 +172,7 @@ func TestResolveKoreonValidatorSetClonesElectionParameters(t *testing.T) {
 		Candidates: []KoreonElectionCandidate{registryCandidate()},
 		Config: KoreonElectionConfig{ActiveCount: 1, MaximumCandidates: 1000, MinimumSelfBond: minimumSelf, MinimumTotalBond: minimumTotal},
 	}}
-	if _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, parentHash, 42, 0); err != nil {
+	if _, err := ResolveKoreonValidatorSet(reader, &koreonRegistryPOPVerifier{}, testKoreonParentView(parentHash, 42), 0); err != nil {
 		t.Fatal(err)
 	}
 	minimumSelf.SetInt64(999)
