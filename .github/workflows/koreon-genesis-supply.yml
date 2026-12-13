@@ -44,5 +44,9 @@ jobs:
         run: go test ./params -run "^$" -count=1
       - name: Test Koreon system-contract isolation
         run: go test ./core/systemcontracts -run "TestKoreonSkipsInheritedSystemContractUpgrades" -count=1
+      - name: Test Koreon Parlia system-transaction isolation
+        run: go test ./consensus/parlia -run "TestKoreonDoesNotReserveGasForBNBSystemTransactions" -count=1
+      - name: Compile Parlia package
+        run: go test ./consensus/parlia -run "^$" -count=1
       - name: Compile core package
         run: go test ./core -run "^$" -count=1
