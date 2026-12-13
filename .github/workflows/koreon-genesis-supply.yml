@@ -13,6 +13,8 @@ on:
       - "params/config.go"
       - "core/state_transition.go"
       - "consensus/parlia/parlia.go"
+      - "consensus/parlia/koreon_election.go"
+      - "consensus/parlia/koreon_election_test.go"
       - "consensus/parlia/parlia_test.go"
       - "core/systemcontracts/upgrade.go"
       - "core/systemcontracts/upgrade_test.go"
@@ -60,6 +62,8 @@ jobs:
         run: go test ./params -run "^$" -count=1
       - name: Test Koreon system-contract isolation
         run: go test ./core/systemcontracts -run "TestKoreonSkipsInheritedSystemContractUpgrades" -count=1
+      - name: Test deterministic Koreon validator election
+        run: go test ./consensus/parlia -run "^TestElectKoreonValidators" -count=1
       - name: Test Koreon validator registry isolation
         run: go test ./consensus/parlia -run "TestKoreonDoesNotQueryBNBValidatorRegistry" -count=1
       - name: Test Koreon Parlia system-transaction isolation
