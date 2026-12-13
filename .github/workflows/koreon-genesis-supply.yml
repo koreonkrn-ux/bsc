@@ -39,6 +39,8 @@ on:
       - "consensus/parlia/koreon_election_test.go"
       - "consensus/parlia/koreon_registry_adapter.go"
       - "consensus/parlia/koreon_registry_adapter_test.go"
+      - "consensus/parlia/koreon_epoch_encoding.go"
+      - "consensus/parlia/koreon_epoch_encoding_test.go"
       - "consensus/parlia/parlia_test.go"
       - "core/systemcontracts/upgrade.go"
       - "core/systemcontracts/upgrade_test.go"
