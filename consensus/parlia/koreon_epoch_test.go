@@ -113,3 +113,21 @@ func TestKoreonValidatorSetActivationUsesGenesisAnchorAndOffset(t *testing.T) {
 	profile.ValidatorSetActivationOffset = 0
 	if !isKoreonValidatorSetActivationBlock(100, profile) || isKoreonValidatorSetActivationBlock(103, profile) { t.Fatal("zero offset must activate only at epoch starts") }
 }
+
+func TestKoreonSnapshotProfileValidationFailsClosed(t *testing.T) {
+	chain := &params.ChainConfig{Koreon:true,Parlia:&params.ParliaConfig{},KoreonConsensus:&params.KoreonConsensusConfig{
+		GenesisBlock:100,EpochLength:10,BlockIntervalMillis:1000,TurnLength:2,SnapshotVersion:3,ValidatorSetActivationOffset:4,
+	}}
+	snap := &Snapshot{EpochLength:10,BlockInterval:1000,TurnLength:2,KoreonSnapshotVersion:3,KoreonGenesisBlock:100,KoreonActivationOffset:4}
+	if err:=validateSnapshotProfile(snap,chain); err!=nil { t.Fatalf("valid snapshot rejected: %v",err) }
+	cases:=[]struct{name string; mutate func(*Snapshot)}{
+		{"missing version",func(s *Snapshot){s.KoreonSnapshotVersion=0}},
+		{"wrong version",func(s *Snapshot){s.KoreonSnapshotVersion=4}},
+		{"wrong genesis",func(s *Snapshot){s.KoreonGenesisBlock=99}},
+		{"wrong activation offset",func(s *Snapshot){s.KoreonActivationOffset=0}},
+		{"wrong epoch length",func(s *Snapshot){s.EpochLength=20}},
+		{"wrong interval",func(s *Snapshot){s.BlockInterval=750}},
+		{"wrong turn length",func(s *Snapshot){s.TurnLength=1}},
+	}
+	for _,tc:=range cases { t.Run(tc.name,func(t *testing.T){ candidate:=*snap;tc.mutate(&candidate);if err:=validateSnapshotProfile(&candidate,chain);err==nil{t.Fatal("incompatible snapshot accepted")} }) }
+}
