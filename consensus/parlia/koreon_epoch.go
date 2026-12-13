@@ -32,6 +32,16 @@ func (s KoreonEpochSchedule) IsEpochStart(block uint64) bool {
 		(block-s.GenesisBlock)%s.EpochLength == 0
 }
 
+
+// isKoreonValidatorSetActivationBlock evaluates the activation offset relative
+// to the configured genesis anchor without adding values that could overflow.
+func isKoreonValidatorSetActivationBlock(number uint64, profile *params.KoreonConsensusConfig) bool {
+	if profile == nil || profile.Validate() != nil || number < profile.GenesisBlock {
+		return false
+	}
+	return (number-profile.GenesisBlock)%profile.EpochLength == profile.ValidatorSetActivationOffset
+}
+
 // isEpochStartForConfig applies the Koreon genesis anchor when the chain profile
 // selects Koreon. Other Parlia networks retain the upstream modulo rule.
 func isEpochStartForConfig(block uint64, chainConfig *params.ChainConfig, epochLength uint64) bool {
