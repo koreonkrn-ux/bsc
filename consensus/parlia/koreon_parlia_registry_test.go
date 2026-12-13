@@ -9,16 +9,22 @@ import (
 	"github.com/ethereum/go-ethereum/params"
 )
 
+func koreonRegistryTestConfig() *params.KoreonConsensusConfig {
+	return &params.KoreonConsensusConfig{
+		GenesisBlock: 0, EpochLength: 100, BlockIntervalMillis: 1000,
+		TurnLength: 1, SnapshotVersion: 1, ValidatorSetActivationOffset: 0,
+	}
+}
+
 func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 	parentHash := common.HexToHash("0x1234")
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
-		ParentHash: parentHash,
-		ParentNumber: 42,
+		ParentHash: parentHash, ParentNumber: 42,
 		Candidates: []KoreonElectionCandidate{registryCandidate()},
 		Config: electionConfig(1, 0, 1, 1),
 	}}
 	verifier := &koreonRegistryPOPVerifier{}
-	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	engine.ConfigureKoreonValidatorRegistry(reader, verifier)
 
 	validators, voteKeys, err := engine.resolveCurrentValidators(parentHash, big.NewInt(42))
@@ -40,7 +46,7 @@ func TestKoreonParliaResolverUsesExactParentAndPoP(t *testing.T) {
 }
 
 func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
-	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	_, _, err := engine.resolveCurrentValidators(common.HexToHash("0x1234"), big.NewInt(42))
 	if !errors.Is(err, errKoreonRegistryReaderUnavailable) {
 		t.Fatalf("expected missing registry reader error, got %v", err)
@@ -48,9 +54,17 @@ func TestKoreonParliaResolverFailsClosedWithoutDependencies(t *testing.T) {
 }
 
 func TestKoreonParliaResolverRejectsInvalidParentNumber(t *testing.T) {
-	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
 	_, _, err := engine.resolveCurrentValidators(common.Hash{}, big.NewInt(-1))
 	if !errors.Is(err, errKoreonRegistryBlockNumber) {
 		t.Fatalf("expected invalid parent number error, got %v", err)
+	}
+}
+
+func TestKoreonParliaResolverRejectsInvalidEpochProfile(t *testing.T) {
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true}}
+	_, _, err := engine.resolveCurrentValidators(common.Hash{}, big.NewInt(42))
+	if !errors.Is(err, errKoreonRegistryEpochConfig) {
+		t.Fatalf("expected invalid epoch profile error, got %v", err)
 	}
 }
