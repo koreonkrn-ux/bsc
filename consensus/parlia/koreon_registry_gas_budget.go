@@ -2,7 +2,6 @@ package parlia
 
 import (
 	"errors"
-	"math"
 
 	"github.com/ethereum/go-ethereum/core/vm"
 	"github.com/ethereum/go-ethereum/params"
@@ -47,7 +46,7 @@ func (b *koreonRegistrySnapshotGasBudget) charge(initial uint64, remaining vm.Ga
 		return 0, errKoreonRegistryGasBudget
 	}
 	used := initial - remaining.RegularGas
-	if used > b.remaining || used > math.MaxUint64-b.remaining {
+	if used > b.remaining {
 		return 0, errKoreonRegistryGasBudget
 	}
 	b.remaining -= used
