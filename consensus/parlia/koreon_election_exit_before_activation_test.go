@@ -8,6 +8,7 @@ import (
 func TestElectKoreonValidatorsAllowsExitScheduledBeforeActivation(t *testing.T) {
 	candidate := electionCandidate(1, 1, 11, 10, 10)
 	candidate.ExitScheduled = true
+	candidate.ActivationEpoch = 10
 	candidate.ExitEpoch = 5
 
 	config := electionConfig(1, 0, 1, 1)
