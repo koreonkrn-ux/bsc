@@ -190,6 +190,7 @@ func validKoreonConsensusConfig() *KoreonConsensusConfig {
 		ValidatorSetActivationOffset: 0,
 		ValidatorRegistryAddress: common.HexToAddress("0x1000000000000000000000000000000000000001"),
 		ValidatorRegistryCodeHash: common.HexToHash("0x1234"),
+		RegistrySnapshotGasLimit: 25_000_000, // Test fixture only; not a selected network parameter.
 	}
 }
 
@@ -209,6 +210,7 @@ func TestKoreonConsensusConfigValidation(t *testing.T) {
 		{"activation offset outside epoch", func(c *KoreonConsensusConfig) { c.ValidatorSetActivationOffset = c.EpochLength }},
 		{"missing registry address", func(c *KoreonConsensusConfig) { c.ValidatorRegistryAddress = common.Address{} }},
 		{"missing registry code hash", func(c *KoreonConsensusConfig) { c.ValidatorRegistryCodeHash = common.Hash{} }},
+		{"zero aggregate registry gas limit", func(c *KoreonConsensusConfig) { c.RegistrySnapshotGasLimit = 0 }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -236,7 +238,7 @@ func TestKoreonConsensusConfigCompatibility(t *testing.T) {
 	identical := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true, KoreonConsensus: validKoreonConsensusConfig()}
 	require.Nil(t, stored.CheckCompatible(identical, 1000, 0))
 	changed := *validKoreonConsensusConfig()
-	changed.EpochLength++
+	changed.RegistrySnapshotGasLimit++
 	updated := &ChainConfig{ChainID: big.NewInt(999999), Parlia: &ParliaConfig{}, Koreon: true, KoreonConsensus: &changed}
 	err := stored.CheckCompatible(updated, 1000, 0)
 	require.Error(t, err)
