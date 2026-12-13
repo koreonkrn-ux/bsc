@@ -158,3 +158,14 @@ func TestKoreonSnapshotInitializationUsesConsensusProfile(t *testing.T) {
 		t.Fatalf("snapshot copy lost Koreon metadata: %+v",copy)
 	}
 }
+
+func TestKoreonRecentSignersSurviveValidatorSetTransition(t *testing.T) {
+	a:=common.HexToAddress("0x0000000000000000000000000000000000000001")
+	recents:=map[uint64]common.Address{10:a,11:a,12:a,13:a,14:a,15:a}
+	pruneKoreonRecentSigners(recents,15,6,3)
+	for _,block:=range []uint64{10,11,12} { if _,ok:=recents[block];ok { t.Fatalf("old recent block %d was not pruned",block) } }
+	for _,block:=range []uint64{13,14,15} { if _,ok:=recents[block];!ok { t.Fatalf("recent block %d was lost",block) } }
+	recents=map[uint64]common.Address{13:a,14:a,15:a}
+	pruneKoreonRecentSigners(recents,15,3,6)
+	if len(recents)!=3 { t.Fatal("increased history window must not clear existing recents") }
+}
