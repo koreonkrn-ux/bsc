@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/ethereum/go-ethereum/accounts/abi"
-	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common"\n\t"github.com/ethereum/go-ethereum/crypto"
 )
 
 var (
@@ -183,4 +183,38 @@ func decodeKoreonRegistryV1SnapshotCommitment(output []byte) (common.Hash, error
 		return common.Hash{}, errKoreonRegistryV1ABI
 	}
 	return common.BytesToHash(commitment[:]), nil
+}
+
+
+// computeKoreonRegistryV1PolicyHash mirrors Solidity keccak256(abi.encode(...))
+// for the five policy fields, each encoded as a 32-byte ABI word.
+func computeKoreonRegistryV1PolicyHash(policy koreonRegistryV1ConsensusParameters) (common.Hash, error) {
+	if policy.MinimumSelfBond == nil || policy.MinimumTotalEligibleBond == nil ||
+		policy.MaximumCandidates == nil || policy.MinimumSelfBond.Sign() < 0 ||
+		policy.MinimumTotalEligibleBond.Sign() < 0 || policy.MaximumCandidates.Sign() <= 0 ||
+		policy.MinimumSelfBond.BitLen() > 256 || policy.MinimumTotalEligibleBond.BitLen() > 256 ||
+		policy.MaximumCandidates.BitLen() > 256 || policy.ActiveValidatorLimit == 0 {
+		return common.Hash{}, errKoreonRegistryV1ABI
+	}
+	words := make([]byte, 5*32)
+	policy.MinimumSelfBond.FillBytes(words[0:32])
+	policy.MinimumTotalEligibleBond.FillBytes(words[32:64])
+	policy.MaximumCandidates.FillBytes(words[64:96])
+	new(big.Int).SetUint64(uint64(policy.ActiveValidatorLimit)).FillBytes(words[96:128])
+	new(big.Int).SetUint64(uint64(policy.StandbyValidatorLimit)).FillBytes(words[128:160])
+	return crypto.Keccak256Hash(words), nil
+}
+
+func validateKoreonRegistryV1Policy(policy koreonRegistryV1ConsensusParameters, hardCandidateLimit uint64) error {
+	if hardCandidateLimit == 0 || policy.MaximumCandidates == nil ||
+		!policy.MaximumCandidates.IsUint64() || policy.MaximumCandidates.Uint64() > hardCandidateLimit ||
+		policy.ActiveValidatorLimit == 0 ||
+		uint64(policy.ActiveValidatorLimit)+uint64(policy.StandbyValidatorLimit) > hardCandidateLimit {
+		return errKoreonRegistryV1ABI
+	}
+	hash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil || hash != policy.PolicyHash {
+		return errKoreonRegistryV1ABI
+	}
+	return nil
 }
