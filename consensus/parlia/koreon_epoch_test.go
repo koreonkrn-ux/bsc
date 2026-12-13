@@ -243,6 +243,7 @@ func TestKoreonSignedBlockActivatesNewValidatorSetForNextBlock(t *testing.T) {
 
 	config := &params.ChainConfig{
 		ChainID: big.NewInt(999999),
+		LubanBlock: big.NewInt(0),
 		Koreon: true,
 		Parlia: &params.ParliaConfig{},
 		KoreonConsensus: &params.KoreonConsensusConfig{
@@ -271,8 +272,12 @@ func TestKoreonSignedBlockActivatesNewValidatorSetForNextBlock(t *testing.T) {
 	}
 
 	// The activation header is signed by the outgoing set and carries the
-	// address-only validator payload. That set must become active only after it.
-	activation := makeSignedHeader(1, parent.Hash(), oldKey, newValidator.Bytes())
+	// Luban-format signer + BLS vote key. The new set applies only after it.
+	voteKey := make([]byte, types.BLSPublicKeyLength)
+	for i := range voteKey { voteKey[i] = byte(i + 1) }
+	validatorPayload := append([]byte{1}, newValidator.Bytes()...)
+	validatorPayload = append(validatorPayload, voteKey...)
+	activation := makeSignedHeader(1, parent.Hash(), oldKey, validatorPayload)
 	activated, err := snap.apply([]*types.Header{activation}, nil, nil, config)
 	if err != nil { t.Fatalf("outgoing validator could not sign activation block: %v", err) }
 	if _, ok := activated.Validators[newValidator]; !ok || len(activated.Validators) != 1 {
@@ -280,6 +285,9 @@ func TestKoreonSignedBlockActivatesNewValidatorSetForNextBlock(t *testing.T) {
 	}
 	if _, ok := activated.Validators[oldValidator]; ok {
 		t.Fatal("outgoing validator remained authorized after activation")
+	}
+	if got := activated.Validators[newValidator].VoteAddress; string(got[:]) != string(voteKey) {
+		t.Fatalf("activation did not preserve incoming BLS vote key: got %x want %x", got, voteKey)
 	}
 
 	// The next block must accept the incoming key and reject the outgoing key.
