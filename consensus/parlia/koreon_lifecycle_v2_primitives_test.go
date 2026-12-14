@@ -84,28 +84,28 @@ func TestKoreonLifecycleV2PrimitiveGoldenVectors(t *testing.T) {
 	}
 
 	assertHex("domain/schema", domain, "4b4f52454f4e2d4c4946454359434c452d52454749535452592d56320000000001")
-	assertHex(t, "uint16", koreonLifecycleV2AppendUint16(nil, 258), "0102")
-	assertHex(t, "uint32", koreonLifecycleV2AppendUint32(nil, 1), "00000001")
-	assertHex(t, "uint64", koreonLifecycleV2AppendUint64(nil, 1), "0000000000000001")
+	assertHex("uint16", koreonLifecycleV2AppendUint16(nil, 258), "0102")
+	assertHex("uint32", koreonLifecycleV2AppendUint32(nil, 1), "00000001")
+	assertHex("uint64", koreonLifecycleV2AppendUint64(nil, 1), "0000000000000001")
 
 	address := make([]byte, 20)
 	address[19] = 1
-	assertHex(t, "address", address, "0000000000000000000000000000000000000001")
-	assertHex(t, "bytes32", make([]byte, 32), "0000000000000000000000000000000000000000000000000000000000000000")
-	assertHex(t, "bool false", []byte{0}, "00")
-	assertHex(t, "bool true", []byte{1}, "01")
+	assertHex("address", address, "0000000000000000000000000000000000000001")
+	assertHex("bytes32", make([]byte, 32), "0000000000000000000000000000000000000000000000000000000000000000")
+	assertHex("bool false", []byte{0}, "00")
+	assertHex("bool true", []byte{1}, "01")
 
 	empty, err := koreonLifecycleV2AppendDynamic(nil, nil, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertHex(t, "empty dynamic bytes", empty, "00000000")
+	assertHex("empty dynamic bytes", empty, "00000000")
 	dynamic, err := koreonLifecycleV2AppendDynamic(nil, []byte{1, 2, 3}, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertHex(t, "dynamic bytes", dynamic, "00000003010203")
-	assertHex(t, "array count", koreonLifecycleV2AppendUint32(nil, 2), "00000002")
+	assertHex("dynamic bytes", dynamic, "00000003010203")
+	assertHex("array count", koreonLifecycleV2AppendUint32(nil, 2), "00000002")
 }
 
 func TestKoreonLifecycleV2PrimitiveRejectsMalformedInputs(t *testing.T) {
