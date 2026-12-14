@@ -74,6 +74,7 @@ jobs:
           go test -race ./crypto/bls/blst -run '^TestKoreon' -count=1
           go test ./crypto/bls/blst -run '^$' -fuzz '^FuzzVerifyKoreonProofOfPossession$' -fuzztime=10s
           go test ./core/vm -run '^TestKoreonBLSPrecompile' -count=1
+          go test ./consensus/parlia -run '^TestKoreonParliaResolver' -count=1
 
   platform-matrix:
     strategy:
