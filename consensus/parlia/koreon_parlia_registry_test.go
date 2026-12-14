@@ -1,6 +1,7 @@
 package parlia
 
 import (
+	"bytes"
 	"errors"
 	"math/big"
 	"testing"
@@ -131,9 +132,6 @@ func TestKoreonParliaResolverRejectsWholeSnapshotOnLastInvalidPoP(t *testing.T) 
 	third.Signer = common.HexToAddress("0x13")
 	third.VotePubkey = bytes.Repeat([]byte{0x13}, 48)
 
-	for i := range []*KoreonElectionCandidate{&first, &second, &third} {
-		_ = i
-	}
 	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
 		ParentHash: parentHash,
 		ParentNumber: 42,
