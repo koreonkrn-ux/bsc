@@ -209,8 +209,13 @@ func computeKoreonRegistryV1PolicyHash(policy koreonRegistryV1ConsensusParameter
 func validateKoreonRegistryV1Policy(policy koreonRegistryV1ConsensusParameters, hardCandidateLimit uint64) error {
 	if hardCandidateLimit == 0 || policy.MaximumCandidates == nil ||
 		!policy.MaximumCandidates.IsUint64() || policy.MaximumCandidates.Uint64() > hardCandidateLimit ||
-		policy.ActiveValidatorLimit == 0 ||
-		uint64(policy.ActiveValidatorLimit)+uint64(policy.StandbyValidatorLimit) > hardCandidateLimit {
+		policy.ActiveValidatorLimit == 0 {
+		return errKoreonRegistryV1ABI
+	}
+	maximumCandidates := policy.MaximumCandidates.Uint64()
+	activeLimit := uint64(policy.ActiveValidatorLimit)
+	standbyLimit := uint64(policy.StandbyValidatorLimit)
+	if activeLimit > maximumCandidates || standbyLimit > maximumCandidates-activeLimit {
 		return errKoreonRegistryV1ABI
 	}
 	hash, err := computeKoreonRegistryV1PolicyHash(policy)
