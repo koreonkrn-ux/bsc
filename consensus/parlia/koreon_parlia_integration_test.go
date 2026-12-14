@@ -9,6 +9,7 @@ import (
 	"github.com/ethereum/go-ethereum/consensus"
 	"github.com/ethereum/go-ethereum/core/rawdb"
 	"github.com/ethereum/go-ethereum/core/state"
+	"github.com/ethereum/go-ethereum/core/tracing"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/params"
@@ -56,7 +57,7 @@ func newKoreonParliaAdmissionFixture(t *testing.T) (*Parlia, *koreonParliaIntegr
 	if err != nil {
 		t.Fatalf("create parent state: %v", err)
 	}
-	stateDB.SetCode(profile.ValidatorRegistryAddress, registryCode)
+	stateDB.SetCode(profile.ValidatorRegistryAddress, registryCode, tracing.CodeChangeGenesis)
 	// Bind the parent header to the root produced by this fixture state. The
 	// production StateAt contract requires the historical state to match parent.Root.
 	parentStateRoot := stateDB.IntermediateRoot(false)
