@@ -55,8 +55,9 @@ jobs:
         run: |
           artifact="org/bouncycastle/bcprov-jdk15to18/1.85.1/bcprov-jdk15to18-1.85.1.jar"
           downloaded=0
-          for base in https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2; do
-            if curl --fail --show-error --location --retry 3 --retry-all-errors --retry-delay 2 "$base/$artifact" -o /tmp/bcprov.jar; then
+          # Try independent Maven Central mirrors before the rate-limited primary endpoints.
+          for base in https://maven-central.storage-download.googleapis.com/maven2 https://maven-central-eu.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2; do
+            if curl --fail --show-error --location --retry 2 --retry-all-errors --retry-delay 2 "$base/$artifact" -o /tmp/bcprov.jar; then
               downloaded=1
               break
             fi
