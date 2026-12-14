@@ -1,0 +1,64 @@
+name: Koreon client reproducible build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - koreon-dev
+    paths:
+      - "**.go"
+      - "go.mod"
+      - "go.sum"
+      - "Makefile"
+      - "build/**"
+      - ".github/workflows/koreon-client-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout pinned Koreon branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Configure portable BLS build
+        run: |
+          echo "CGO_CFLAGS=-O -D__BLST_PORTABLE__" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS_ALLOW=-O -D__BLST_PORTABLE__" >> "$GITHUB_ENV"
+      - name: Record source and toolchain
+        run: |
+          git rev-parse HEAD
+          go version
+          go env GOOS GOARCH CGO_ENABLED
+          gcc --version | head -n 1
+      - name: Build Koreon development client
+        run: make geth
+      - name: Verify executable
+        run: |
+          ./build/bin/geth version
+          ./build/bin/geth --help >/tmp/koreon-geth-help.txt
+          test -s /tmp/koreon-geth-help.txt
+          sha256sum ./build/bin/geth | tee geth-linux-amd64.sha256
+      - name: Package build evidence
+        run: |
+          mkdir -p build-evidence
+          cp ./build/bin/geth build-evidence/koreon-geth-linux-amd64
+          cp geth-linux-amd64.sha256 build-evidence/
+          git rev-parse HEAD > build-evidence/source-commit.txt
+          go version > build-evidence/go-version.txt
+      - name: Upload CI-only development artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koreon-geth-linux-amd64-${{ github.sha }}
+          path: build-evidence/
+          retention-days: 7
+          if-no-files-found: error
