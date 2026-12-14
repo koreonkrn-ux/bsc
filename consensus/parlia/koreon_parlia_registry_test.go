@@ -91,3 +91,68 @@ func TestKoreonParliaResolverRejectsInvalidEpochProfile(t *testing.T) {
 		t.Fatalf("expected invalid epoch profile error, got %v", err)
 	}
 }
+
+type koreonNthCandidatePOPVerifier struct {
+	calls  int
+	failAt int
+}
+
+func (v *koreonNthCandidatePOPVerifier) VerifyKoreonProofOfPossession(key, proof []byte) error {
+	v.calls++
+	if len(key) != 48 || len(proof) != 96 {
+		return errors.New("invalid PoP wire length")
+	}
+	if v.calls == v.failAt {
+		return errors.New("adversarial invalid PoP fixture")
+	}
+	return nil
+}
+
+// This exercises the production Parlia resolver boundary: even when earlier
+// candidates have valid proofs, a later invalid proof must abort the complete
+// validator-set resolution. No partial active set may escape to proposal or
+// verification, both of which call resolveCurrentValidators.
+func TestKoreonParliaResolverRejectsWholeSnapshotOnLastInvalidPoP(t *testing.T) {
+	parent := &types.Header{Number: big.NewInt(42), Root: common.HexToHash("0xabc")}
+	parentHash := parent.Hash()
+
+	first := registryCandidate()
+	first.Operator = common.HexToAddress("0x01")
+	first.Signer = common.HexToAddress("0x11")
+	first.VotePubkey = bytes.Repeat([]byte{0x11}, 48)
+
+	second := registryCandidate()
+	second.Operator = common.HexToAddress("0x02")
+	second.Signer = common.HexToAddress("0x12")
+	second.VotePubkey = bytes.Repeat([]byte{0x12}, 48)
+
+	third := registryCandidate()
+	third.Operator = common.HexToAddress("0x03")
+	third.Signer = common.HexToAddress("0x13")
+	third.VotePubkey = bytes.Repeat([]byte{0x13}, 48)
+
+	for i := range []*KoreonElectionCandidate{&first, &second, &third} {
+		_ = i
+	}
+	reader := &fakeKoreonRegistryReader{snapshot: KoreonValidatorRegistrySnapshot{
+		ParentHash: parentHash,
+		ParentNumber: 42,
+		Candidates: []KoreonElectionCandidate{first, second, third},
+		Config: electionConfig(1, 0, 1, 1),
+	}}
+	verifier := &koreonNthCandidatePOPVerifier{failAt: 3}
+	engine := &Parlia{chainConfig: &params.ChainConfig{Koreon: true, KoreonConsensus: koreonRegistryTestConfig()}}
+	engine.ConfigureKoreonValidatorRegistry(reader, verifier)
+
+	validators, voteKeys, err := engine.resolveCurrentValidators(nil, parent, testKoreonParentView(parentHash, 42))
+	if err == nil {
+		t.Fatal("resolver returned a validator set despite the last candidate's invalid PoP")
+	}
+	if validators != nil || voteKeys != nil {
+		t.Fatalf("resolver leaked a partial validator set: validators=%v voteKeys=%v", validators, voteKeys)
+	}
+	if verifier.calls != 3 {
+		t.Fatalf("expected all candidates through the failing third proof to be checked, got %d calls", verifier.calls)
+	}
+}
+
