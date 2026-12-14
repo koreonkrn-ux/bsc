@@ -1,0 +1,50 @@
+name: Koreon consensus regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - koreon-dev
+    paths:
+      - "consensus/parlia/**"
+      - "crypto/bls/blst/**"
+      - "core/vm/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/koreon-consensus-regression.yml"
+  pull_request:
+    branches:
+      - koreon-dev
+    paths:
+      - "consensus/parlia/**"
+      - "crypto/bls/blst/**"
+      - "core/vm/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/koreon-consensus-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  consensus-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Record toolchain
+        run: |
+          go version
+          go env GOOS GOARCH CGO_ENABLED
+      - name: Run complete affected package test suites
+        run: |
+          go test -count=1 ./consensus/parlia ./crypto/bls/blst ./core/vm
+      - name: Run race detector on consensus and BLS packages
+        run: |
+          go test -race -count=1 ./consensus/parlia ./crypto/bls/blst
