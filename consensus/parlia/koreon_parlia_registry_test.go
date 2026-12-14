@@ -152,5 +152,8 @@ func TestKoreonParliaResolverRejectsWholeSnapshotOnLastInvalidPoP(t *testing.T) 
 	if verifier.calls != 3 {
 		t.Fatalf("expected all candidates through the failing third proof to be checked, got %d calls", verifier.calls)
 	}
+	if reader.gotHash != parentHash || reader.gotNum != 42 || reader.gotRoot != parent.Root {
+		t.Fatalf("registry snapshot was not read from the exact parent: hash=%s number=%d root=%s", reader.gotHash, reader.gotNum, reader.gotRoot)
+	}
 }
 
