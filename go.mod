@@ -1,6 +1,8 @@
 module github.com/ethereum/go-ethereum
 
-go 1.25.0
+go 1.27.0
+
+toolchain go1.27.5
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.2.0
