@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
-	"math"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/crypto"
@@ -34,7 +33,7 @@ func koreonLifecycleV2AppendUint64(dst []byte, value uint64) []byte {
 }
 
 func koreonLifecycleV2AppendDynamic(dst, value []byte, hardBound uint32) ([]byte, error) {
-	if uint64(len(value)) > uint64(hardBound) || uint64(len(value)) > math.MaxUint32 {
+	if uint64(len(value)) > uint64(hardBound) || uint64(len(value)) > uint64(^uint32(0)) {
 		return nil, errKoreonLifecycleV2PrimitiveEncoding
 	}
 	dst = koreonLifecycleV2AppendUint32(dst, uint32(len(value)))
@@ -84,7 +83,7 @@ func TestKoreonLifecycleV2PrimitiveGoldenVectors(t *testing.T) {
 		}
 	}
 
-	assertHex(t, "domain/schema", domain, "4b4f52454f4e2d4c4946454359434c452d52454749535452592d56320000000001")
+	assertHex("domain/schema", domain, "4b4f52454f4e2d4c4946454359434c452d52454749535452592d56320000000001")
 	assertHex(t, "uint16", koreonLifecycleV2AppendUint16(nil, 258), "0102")
 	assertHex(t, "uint32", koreonLifecycleV2AppendUint32(nil, 1), "00000001")
 	assertHex(t, "uint64", koreonLifecycleV2AppendUint64(nil, 1), "0000000000000001")
