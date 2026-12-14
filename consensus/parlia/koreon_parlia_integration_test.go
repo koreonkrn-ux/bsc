@@ -48,7 +48,7 @@ func newKoreonParliaAdmissionFixture(t *testing.T) (*Parlia, *koreonParliaIntegr
 	profile := koreonRegistryTestConfig()
 	registryCode := []byte{0x60, 0x00, 0x60, 0x00, 0xfd}
 	profile.ValidatorRegistryCodeHash = crypto.Keccak256Hash(registryCode)
-	chainConfig := &params.ChainConfig{Koreon: true, KoreonConsensus: profile}
+	chainConfig := &params.ChainConfig{Parlia: &params.ParliaConfig{}, Koreon: true, KoreonConsensus: profile}
 
 	disk := rawdb.NewMemoryDatabase()
 	trieDB := triedb.NewDatabase(disk, nil)
