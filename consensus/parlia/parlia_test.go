@@ -702,6 +702,24 @@ func TestIsSystemTransaction(t *testing.T) {
 	}
 }
 
+func TestKoreonDoesNotRecognizeBNBSystemTransactions(t *testing.T) {
+	chainID := big.NewInt(56)
+	config := &params.ChainConfig{ChainID: chainID, Parlia: &params.ParliaConfig{}, Koreon: true}
+	engine := &Parlia{chainConfig: config, signer: types.NewPragueSigner(chainID)}
+	header := &types.Header{Coinbase: testAddr}
+	system := common.HexToAddress(systemcontracts.ValidatorContract)
+	tx, err := types.SignTx(types.NewTx(&types.LegacyTx{To: &system, Gas: 100000}), engine.signer, testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := engine.IsSystemTransaction(tx, header); err != nil || got {
+		t.Fatalf("Koreon classified an inherited BNB transaction as privileged system tx: got %v, err %v", got, err)
+	}
+	if engine.IsSystemContract(&system) {
+		t.Fatal("Koreon exposed an inherited BNB system-contract address")
+	}
+}
+
 func TestVerifyHeaderRejectsAmsterdamFieldsBeforeFork(t *testing.T) {
 	config := &params.ChainConfig{ChainID: big.NewInt(56), Parlia: &params.ParliaConfig{}}
 	parent := &types.Header{Number: big.NewInt(0), GasLimit: 30_000_000, Time: 1}

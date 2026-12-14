@@ -333,6 +333,10 @@ func New(
 }
 
 func (p *Parlia) IsSystemTransaction(tx *types.Transaction, header *types.Header) (bool, error) {
+	// BNB privileged system transactions are not part of the Koreon protocol.
+	if p.chainConfig.IsKoreon() {
+		return false, nil
+	}
 	if tx.To() == nil || !isToSystemContract(*tx.To()) {
 		return false, nil
 	}
@@ -347,6 +351,10 @@ func (p *Parlia) IsSystemTransaction(tx *types.Transaction, header *types.Header
 }
 
 func (p *Parlia) IsSystemContract(to *common.Address) bool {
+	// Do not expose inherited BNB system-contract classification on Koreon.
+	if p.chainConfig.IsKoreon() {
+		return false
+	}
 	if to == nil {
 		return false
 	}
