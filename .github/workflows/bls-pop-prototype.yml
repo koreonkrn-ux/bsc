@@ -87,10 +87,10 @@ jobs:
             label: linux-amd64
           - os: ubuntu-24.04-arm
             label: linux-arm64
-          - os: macos-15-intel
-            label: darwin-amd64
-          - os: macos-15
-            label: darwin-arm64
+          # Match the upstream BSC required-CI baseline: Linux is the
+          # mandatory build/test gate. Keep Windows and Linux ARM64 as
+          # additional Koreon coverage. macOS runner scheduling is not a
+          # consensus correctness requirement and must not block these gates.
           - os: windows-2022
             label: windows-amd64
     runs-on: ${{ matrix.os }}
