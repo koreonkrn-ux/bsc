@@ -189,3 +189,31 @@ func TestKoreonLifecycleV2EthereumKeccak256EmptyKnownAnswer(t *testing.T) {
 		t.Fatalf("Keccak-256 empty digest mismatch: got %s want %s", got, expected)
 	}
 }
+
+
+func TestKoreonLifecycleV2ProposedHeaderFieldOrderVector(t *testing.T) {
+    encoded := append([]byte(koreonLifecycleV2PrimitiveDomain), 0)
+    encoded = koreonLifecycleV2AppendUint32(encoded, 1)
+    encoded = koreonLifecycleV2AppendUint32(encoded, 0x01020304)
+    encoded = append(encoded, bytes.Repeat([]byte{0x11}, 32)...)
+    encoded = append(encoded, bytes.Repeat([]byte{0x22}, 32)...)
+    encoded = append(encoded, bytes.Repeat([]byte{0x33}, 32)...)
+    encoded = koreonLifecycleV2AppendUint64(encoded, 0x0102030405060708)
+    encoded = append(encoded, bytes.Repeat([]byte{0x44}, 32)...)
+    encoded = append(encoded, bytes.Repeat([]byte{0x55}, 32)...)
+    encoded = koreonLifecycleV2AppendUint64(encoded, 0x1112131415161718)
+    encoded = koreonLifecycleV2AppendUint32(encoded, 2)
+    encoded = koreonLifecycleV2AppendUint16(encoded, 0x0304)
+    encoded = koreonLifecycleV2AppendUint16(encoded, 0x0506)
+    encoded = koreonLifecycleV2AppendUint16(encoded, 0x0708)
+    encoded = koreonLifecycleV2AppendUint32(encoded, 0x090a0b0c)
+
+    const expected = "4b4f52454f4e2d4c4946454359434c452d52454749535452592d563200000000010102030411111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222223333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333301020304050607084444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444455555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555111213141516171800000002030405060708090a0b0c"
+    want, err := hex.DecodeString(expected)
+    if err != nil {
+        t.Fatal(err)
+    }
+    if !bytes.Equal(encoded, want) {
+        t.Fatalf("proposed header bytes mismatch:\\ngot  %x\\nwant %x", encoded, want)
+    }
+}
