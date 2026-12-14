@@ -54,8 +54,11 @@ func newKoreonParliaAdmissionFixture(t *testing.T) (*Parlia, *koreonParliaIntegr
 		t.Fatalf("create parent state: %v", err)
 	}
 	stateDB.SetCode(profile.ValidatorRegistryAddress, registryCode)
+	// Bind the parent header to the root produced by this fixture state. The
+	// production StateAt contract requires the historical state to match parent.Root.
+	parentStateRoot := stateDB.IntermediateRoot(false)
 
-	parent := &types.Header{Number: big.NewInt(99), Root: common.HexToHash("0x9988")}
+	parent := &types.Header{Number: big.NewInt(99), Root: parentStateRoot}
 	header := &types.Header{
 		Number: big.NewInt(100), ParentHash: parent.Hash(),
 		Extra: make([]byte, extraVanity),
