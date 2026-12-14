@@ -27,9 +27,10 @@ var koreonPoPDST = []byte("BLS_POP_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_")
 // POP ciphersuite DST. It rejects malformed/non-canonical points, points that
 // fail subgroup/infinity validation, and proofs that do not verify.
 //
-// This helper is deliberately not wired into Parlia or consensus eligibility.
-// Callers must not treat a successful check as candidate authorization: the
-// operator/signer/key binding and canonical-state admission rules are separate.
+// Parlia uses this helper as the cryptographic check within candidate
+// admission. A successful proof check alone is not candidate authorization:
+// operator/signer/key uniqueness and canonical-parent-state eligibility are
+// enforced separately by the registry admission and election pipeline.
 func VerifyKoreonProofOfPossession(publicKeyBytes, proofBytes []byte) error {
 	if len(publicKeyBytes) != 48 || len(proofBytes) != 96 {
 		return ErrKoreonPoPInvalidLength
