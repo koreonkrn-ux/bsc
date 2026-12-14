@@ -210,6 +210,61 @@ func TestKoreonRegistryV1PolicyHashMatchesABIEncoding(t *testing.T) {
 }
 
 
+
+func TestKoreonRegistryV1PolicyRejectsActiveAndStandbyAboveConfiguredMaximum(t *testing.T) {
+	policy := koreonRegistryV1ConsensusParameters{
+		MinimumSelfBond: big.NewInt(10),
+		MinimumTotalEligibleBond: big.NewInt(20),
+		MaximumCandidates: big.NewInt(30),
+		ActiveValidatorLimit: 21,
+		StandbyValidatorLimit: 10,
+	}
+	hash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy.PolicyHash = hash
+	if err := validateKoreonRegistryV1Policy(policy, 256); err == nil {
+		t.Fatal("active plus standby above configured maximum accepted")
+	}
+}
+
+func TestKoreonRegistryV1PolicyRejectsActiveLimitAboveConfiguredMaximum(t *testing.T) {
+	policy := koreonRegistryV1ConsensusParameters{
+		MinimumSelfBond: big.NewInt(10),
+		MinimumTotalEligibleBond: big.NewInt(20),
+		MaximumCandidates: big.NewInt(20),
+		ActiveValidatorLimit: 21,
+		StandbyValidatorLimit: 0,
+	}
+	hash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy.PolicyHash = hash
+	if err := validateKoreonRegistryV1Policy(policy, 256); err == nil {
+		t.Fatal("active limit above configured maximum accepted")
+	}
+}
+
+func TestKoreonRegistryV1PolicyAllowsExactConfiguredCapacity(t *testing.T) {
+	policy := koreonRegistryV1ConsensusParameters{
+		MinimumSelfBond: big.NewInt(10),
+		MinimumTotalEligibleBond: big.NewInt(20),
+		MaximumCandidates: big.NewInt(31),
+		ActiveValidatorLimit: 21,
+		StandbyValidatorLimit: 10,
+	}
+	hash, err := computeKoreonRegistryV1PolicyHash(policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy.PolicyHash = hash
+	if err := validateKoreonRegistryV1Policy(policy, 256); err != nil {
+		t.Fatalf("exact configured capacity rejected: %v", err)
+	}
+}
+
 func TestKoreonRegistryV1RejectsDuplicateCandidateIdentities(t *testing.T) {
 	tests := []struct {
 		name string
