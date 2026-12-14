@@ -32,6 +32,12 @@ func koreonLifecycleV2AppendUint64(dst []byte, value uint64) []byte {
 	return append(dst, encoded[:]...)
 }
 
+// uint256 is represented as exactly 32 big-endian bytes. Keeping the fixed
+// width explicit avoids lossy conversion through a native machine integer.
+func koreonLifecycleV2AppendUint256(dst []byte, value [32]byte) []byte {
+	return append(dst, value[:]...)
+}
+
 func koreonLifecycleV2AppendDynamic(dst, value []byte, hardBound uint32) ([]byte, error) {
 	if uint64(len(value)) > uint64(hardBound) || uint64(len(value)) > uint64(^uint32(0)) {
 		return nil, errKoreonLifecycleV2PrimitiveEncoding
@@ -106,6 +112,26 @@ func TestKoreonLifecycleV2PrimitiveGoldenVectors(t *testing.T) {
 	}
 	assertHex("dynamic bytes", dynamic, "00000003010203")
 	assertHex("array count", koreonLifecycleV2AppendUint32(nil, 2), "00000002")
+}
+
+func TestKoreonLifecycleV2Uint256BigEndianGoldenVectors(t *testing.T) {
+	var zero [32]byte
+	assertHex := func(name string, got []byte, want string) {
+		t.Helper()
+		expected, err := hex.DecodeString(want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, expected) {
+			t.Fatalf("%s bytes mismatch: got %x want %x", name, got, expected)
+		}
+	}
+	assertHex("uint256 zero", koreonLifecycleV2AppendUint256(nil, zero), "0000000000000000000000000000000000000000000000000000000000000000")
+	one := zero
+	one[31] = 1
+	assertHex("uint256 one", koreonLifecycleV2AppendUint256(nil, one), "0000000000000000000000000000000000000000000000000000000000000001")
+	max := [32]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+	assertHex("uint256 max", koreonLifecycleV2AppendUint256(nil, max), "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff")
 }
 
 func TestKoreonLifecycleV2PrimitiveRejectsMalformedInputs(t *testing.T) {
