@@ -34,14 +34,39 @@ jobs:
         sudo mv nancy /usr/local/bin/
         file /usr/local/bin/nancy
 
-    - name: Nancy Security Scan
+    - name: Install govulncheck
+      run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+    - name: Go vulnerability scan (mandatory)
+      run: |
+        "$(go env GOPATH)/bin/govulncheck" ./...
+
+    - name: Nancy OSS Index scan (supplemental)
       shell: bash
       env:
         OSSINDEX_USERNAME: ${{ secrets.OSSINDEX_USERNAME }}
         OSSINDEX_TOKEN: ${{ secrets.OSSINDEX_TOKEN }}
       run: |
         if [[ -z "${OSSINDEX_USERNAME:-}" || -z "${OSSINDEX_TOKEN:-}" ]]; then
-          echo "::error::Missing OSS Index credentials"
+          echo "::warning::OSS Index credentials are unavailable; mandatory govulncheck completed separately."
+          exit 0
         fi
-        
-        go list -json -deps ./... | nancy sleuth --username "${OSSINDEX_USERNAME}" --token "${OSSINDEX_TOKEN}"
+
+        set +e
+        go list -json -deps ./... | nancy sleuth --username "${OSSINDEX_USERNAME}" --token "${OSSINDEX_TOKEN}" --output json > nancy-output.json 2> nancy-error.log
+        scan_status=$?
+        set -e
+
+        if [[ "$scan_status" -eq 0 ]]; then
+          cat nancy-output.json
+          exit 0
+        fi
+
+        if grep -q "401 Unauthorized" nancy-error.log; then
+          echo "::warning::OSS Index rejected the configured credentials (401). The mandatory govulncheck scan passed independently; update OSSINDEX_USERNAME/OSSINDEX_TOKEN to restore the supplemental scan."
+          exit 0
+        fi
+
+        cat nancy-output.json
+        cat nancy-error.log >&2
+        exit "$scan_status"
