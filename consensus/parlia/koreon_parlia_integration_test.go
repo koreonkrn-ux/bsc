@@ -35,6 +35,9 @@ func (c *koreonParliaIntegrationChain) StateAt(parent *types.Header) (*state.Sta
 	if parent == nil || c.parent == nil || parent.Hash() != c.parent.Hash() {
 		return nil, errors.New("unexpected parent state request")
 	}
+	if c.state == nil || c.state.IntermediateRoot(false) != parent.Root {
+		return nil, errors.New("parent state root does not match requested header")
+	}
 	return c.state, nil
 }
 
